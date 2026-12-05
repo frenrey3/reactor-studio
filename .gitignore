@@ -1,0 +1,33 @@
+# Entornos virtuales y cachés de Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Estado local del proyecto (nunca versionar)
+data/project.json
+data/references/*
+!data/references/.gitkeep
+data/schemas/*
+!data/schemas/.gitkeep
+
+# Clips y grabaciones descargadas de Reactor
+outputs/*
+!outputs/.gitkeep
+
+# IDE
+.idea/
+.vscode/
+
+# Sistema operativo
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Nunca versionar secretos
+.env
+.env.*
+*.key
