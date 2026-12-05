@@ -17,6 +17,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import Any, Callable
+from urllib.parse import quote
 
 from reactor_studio.config import (
     COST_REFRESH_SECONDS,
@@ -269,6 +270,45 @@ def mint_bound_token(
         expires_after=expires_after,
         **kwargs,
     )
+
+
+def terminate_session(
+    api_key: str,
+    model: str,
+    session_id: str,
+    *,
+    api_url: str = REACTOR_API_URL,
+    urlopen_func: Callable[..., Any] | None = None,
+    timeout: int = 30,
+) -> None:
+    """Hard-stop a session with DELETE /sessions/{id} using a token bound to it.
+
+    Reactor solo detiene la facturación cuando el creador de la sesión la termina, y
+    un corte de red NO la detiene. Este es el interruptor de emergencia del estudio:
+    permite cortar una sesión creada por el navegador cuando se supera el techo de
+    coste, cuando pasa el tiempo de inactividad o cuando la pestaña desaparece.
+    """
+    token = mint_bound_token(
+        api_key, model, session_id, expires_after=300, urlopen_func=urlopen_func, timeout=timeout
+    )
+    opener = urlopen_func or urllib.request.urlopen
+    request = urllib.request.Request(
+        f"{api_url.rstrip('/')}/sessions/{quote(str(session_id), safe='')}",
+        headers={"Authorization": f"Bearer {token['jwt']}", "Accept": "application/json"},
+        method="DELETE",
+    )
+    try:
+        with opener(request, timeout=timeout) as response:
+            response.read(MAX_RESPONSE_BYTES)
+    except urllib.error.HTTPError as error:
+        # 404 significa que la sesión ya no existe: para nuestros efectos, terminada.
+        if error.code == 404:
+            return
+        raise ReactorSessionError(
+            f"Reactor no permitió terminar la sesión (HTTP {error.code})."
+        ) from None
+    except (urllib.error.URLError, TimeoutError, OSError):
+        raise ReactorSessionError("No se pudo contactar con Reactor para terminar la sesión.") from None
 
 
 # ── Medidor de coste ───────────────────────────────────────────────────────
