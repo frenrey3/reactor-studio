@@ -1,0 +1,2106 @@
+{
+  "components": {
+    "schemas": {
+      "AutoplayAccepted": {
+        "properties": {
+          "enabled": {
+            "description": "Whether ready clips start automatically.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "type": "object"
+      },
+      "CanvasAccepted": {
+        "properties": {
+          "aspect": {
+            "description": "Accepted aspect ratio.",
+            "type": "string"
+          },
+          "height": {
+            "description": "Video height in pixels.",
+            "type": "integer"
+          },
+          "width": {
+            "description": "Video width in pixels.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "aspect",
+          "width",
+          "height"
+        ],
+        "type": "object"
+      },
+      "ClipFailed": {
+        "properties": {
+          "clip": {
+            "description": "Failed clip.",
+            "properties": {
+              "build_seconds": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "clip_id": {
+                "type": "string"
+              },
+              "continue_mode": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "frames": {
+                "type": "integer"
+              },
+              "has_first_frame": {
+                "type": "boolean"
+              },
+              "has_last_frame": {
+                "type": "boolean"
+              },
+              "has_reference_audio": {
+                "type": "boolean"
+              },
+              "has_reference_image": {
+                "type": "boolean"
+              },
+              "metadata": {
+                "type": "string"
+              },
+              "prompt": {
+                "type": "string"
+              },
+              "prompt_prefix": {
+                "type": "string"
+              },
+              "ready": {
+                "type": "boolean"
+              },
+              "reference_audio_count": {
+                "type": "integer"
+              },
+              "reference_image_count": {
+                "type": "integer"
+              },
+              "seconds": {
+                "type": "number"
+              },
+              "seed": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "clip_id",
+              "prompt",
+              "metadata",
+              "frames",
+              "seconds",
+              "seed",
+              "ready"
+            ],
+            "type": "object"
+          },
+          "reason": {
+            "description": "Why generation failed.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "clip",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "ClipFinished": {
+        "properties": {
+          "clip": {
+            "description": "Completed clip.",
+            "properties": {
+              "build_seconds": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "clip_id": {
+                "type": "string"
+              },
+              "continue_mode": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "frames": {
+                "type": "integer"
+              },
+              "has_first_frame": {
+                "type": "boolean"
+              },
+              "has_last_frame": {
+                "type": "boolean"
+              },
+              "has_reference_audio": {
+                "type": "boolean"
+              },
+              "has_reference_image": {
+                "type": "boolean"
+              },
+              "metadata": {
+                "type": "string"
+              },
+              "prompt": {
+                "type": "string"
+              },
+              "prompt_prefix": {
+                "type": "string"
+              },
+              "ready": {
+                "type": "boolean"
+              },
+              "reference_audio_count": {
+                "type": "integer"
+              },
+              "reference_image_count": {
+                "type": "integer"
+              },
+              "seconds": {
+                "type": "number"
+              },
+              "seed": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "clip_id",
+              "prompt",
+              "metadata",
+              "frames",
+              "seconds",
+              "seed",
+              "ready"
+            ],
+            "type": "object"
+          },
+          "seconds_sent": {
+            "description": "Total seconds sent in the session, including this clip.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "clip",
+          "seconds_sent"
+        ],
+        "type": "object"
+      },
+      "ClipGenerated": {
+        "properties": {
+          "clip": {
+            "description": "Built clip, ready to play.",
+            "properties": {
+              "build_seconds": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "clip_id": {
+                "type": "string"
+              },
+              "continue_mode": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "frames": {
+                "type": "integer"
+              },
+              "has_first_frame": {
+                "type": "boolean"
+              },
+              "has_last_frame": {
+                "type": "boolean"
+              },
+              "has_reference_audio": {
+                "type": "boolean"
+              },
+              "has_reference_image": {
+                "type": "boolean"
+              },
+              "metadata": {
+                "type": "string"
+              },
+              "prompt": {
+                "type": "string"
+              },
+              "prompt_prefix": {
+                "type": "string"
+              },
+              "ready": {
+                "type": "boolean"
+              },
+              "reference_audio_count": {
+                "type": "integer"
+              },
+              "reference_image_count": {
+                "type": "integer"
+              },
+              "seconds": {
+                "type": "number"
+              },
+              "seed": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "clip_id",
+              "prompt",
+              "metadata",
+              "frames",
+              "seconds",
+              "seed",
+              "ready"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "clip"
+        ],
+        "type": "object"
+      },
+      "ClipLengthAccepted": {
+        "properties": {
+          "clip_seconds": {
+            "description": "Effective default duration, in seconds.",
+            "type": "number"
+          },
+          "frames": {
+            "description": "Effective default frame count.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "clip_seconds",
+          "frames"
+        ],
+        "type": "object"
+      },
+      "ClipMoved": {
+        "properties": {
+          "clip": {
+            "description": "Repositioned clip.",
+            "properties": {
+              "build_seconds": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "clip_id": {
+                "type": "string"
+              },
+              "continue_mode": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "frames": {
+                "type": "integer"
+              },
+              "has_first_frame": {
+                "type": "boolean"
+              },
+              "has_last_frame": {
+                "type": "boolean"
+              },
+              "has_reference_audio": {
+                "type": "boolean"
+              },
+              "has_reference_image": {
+                "type": "boolean"
+              },
+              "metadata": {
+                "type": "string"
+              },
+              "prompt": {
+                "type": "string"
+              },
+              "prompt_prefix": {
+                "type": "string"
+              },
+              "ready": {
+                "type": "boolean"
+              },
+              "reference_audio_count": {
+                "type": "integer"
+              },
+              "reference_image_count": {
+                "type": "integer"
+              },
+              "seconds": {
+                "type": "number"
+              },
+              "seed": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "clip_id",
+              "prompt",
+              "metadata",
+              "frames",
+              "seconds",
+              "seed",
+              "ready"
+            ],
+            "type": "object"
+          },
+          "position": {
+            "description": "Resulting position, 0 = front.",
+            "type": "integer"
+          },
+          "queue": {
+            "description": "Queue containing the clip: generation or playout.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "clip",
+          "queue",
+          "position"
+        ],
+        "type": "object"
+      },
+      "ClipPopped": {
+        "properties": {
+          "clip": {
+            "description": "Removed clip; an in-flight result will be discarded.",
+            "properties": {
+              "build_seconds": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "clip_id": {
+                "type": "string"
+              },
+              "continue_mode": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "frames": {
+                "type": "integer"
+              },
+              "has_first_frame": {
+                "type": "boolean"
+              },
+              "has_last_frame": {
+                "type": "boolean"
+              },
+              "has_reference_audio": {
+                "type": "boolean"
+              },
+              "has_reference_image": {
+                "type": "boolean"
+              },
+              "metadata": {
+                "type": "string"
+              },
+              "prompt": {
+                "type": "string"
+              },
+              "prompt_prefix": {
+                "type": "string"
+              },
+              "ready": {
+                "type": "boolean"
+              },
+              "reference_audio_count": {
+                "type": "integer"
+              },
+              "reference_image_count": {
+                "type": "integer"
+              },
+              "seconds": {
+                "type": "number"
+              },
+              "seed": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "clip_id",
+              "prompt",
+              "metadata",
+              "frames",
+              "seconds",
+              "seed",
+              "ready"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "clip"
+        ],
+        "type": "object"
+      },
+      "ClipQueued": {
+        "properties": {
+          "clip": {
+            "description": "Accepted clip, including its UUID; ready is false.",
+            "properties": {
+              "build_seconds": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "clip_id": {
+                "type": "string"
+              },
+              "continue_mode": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "frames": {
+                "type": "integer"
+              },
+              "has_first_frame": {
+                "type": "boolean"
+              },
+              "has_last_frame": {
+                "type": "boolean"
+              },
+              "has_reference_audio": {
+                "type": "boolean"
+              },
+              "has_reference_image": {
+                "type": "boolean"
+              },
+              "metadata": {
+                "type": "string"
+              },
+              "prompt": {
+                "type": "string"
+              },
+              "prompt_prefix": {
+                "type": "string"
+              },
+              "ready": {
+                "type": "boolean"
+              },
+              "reference_audio_count": {
+                "type": "integer"
+              },
+              "reference_image_count": {
+                "type": "integer"
+              },
+              "seconds": {
+                "type": "number"
+              },
+              "seed": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "clip_id",
+              "prompt",
+              "metadata",
+              "frames",
+              "seconds",
+              "seed",
+              "ready"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "clip"
+        ],
+        "type": "object"
+      },
+      "ClipStarted": {
+        "properties": {
+          "clip": {
+            "description": "Clip now playing.",
+            "properties": {
+              "build_seconds": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "clip_id": {
+                "type": "string"
+              },
+              "continue_mode": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "frames": {
+                "type": "integer"
+              },
+              "has_first_frame": {
+                "type": "boolean"
+              },
+              "has_last_frame": {
+                "type": "boolean"
+              },
+              "has_reference_audio": {
+                "type": "boolean"
+              },
+              "has_reference_image": {
+                "type": "boolean"
+              },
+              "metadata": {
+                "type": "string"
+              },
+              "prompt": {
+                "type": "string"
+              },
+              "prompt_prefix": {
+                "type": "string"
+              },
+              "ready": {
+                "type": "boolean"
+              },
+              "reference_audio_count": {
+                "type": "integer"
+              },
+              "reference_image_count": {
+                "type": "integer"
+              },
+              "seconds": {
+                "type": "number"
+              },
+              "seed": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "clip_id",
+              "prompt",
+              "metadata",
+              "frames",
+              "seconds",
+              "seed",
+              "ready"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "clip"
+        ],
+        "type": "object"
+      },
+      "ClipStopped": {
+        "properties": {
+          "clip": {
+            "description": "Interrupted clip.",
+            "properties": {
+              "build_seconds": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "clip_id": {
+                "type": "string"
+              },
+              "continue_mode": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "frames": {
+                "type": "integer"
+              },
+              "has_first_frame": {
+                "type": "boolean"
+              },
+              "has_last_frame": {
+                "type": "boolean"
+              },
+              "has_reference_audio": {
+                "type": "boolean"
+              },
+              "has_reference_image": {
+                "type": "boolean"
+              },
+              "metadata": {
+                "type": "string"
+              },
+              "prompt": {
+                "type": "string"
+              },
+              "prompt_prefix": {
+                "type": "string"
+              },
+              "ready": {
+                "type": "boolean"
+              },
+              "reference_audio_count": {
+                "type": "integer"
+              },
+              "reference_image_count": {
+                "type": "integer"
+              },
+              "seconds": {
+                "type": "number"
+              },
+              "seed": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "clip_id",
+              "prompt",
+              "metadata",
+              "frames",
+              "seconds",
+              "seed",
+              "ready"
+            ],
+            "type": "object"
+          },
+          "seconds_sent": {
+            "description": "Total seconds sent in the session.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "clip",
+          "seconds_sent"
+        ],
+        "type": "object"
+      },
+      "CommandError": {
+        "properties": {
+          "command": {
+            "description": "Refused command name.",
+            "type": "string"
+          },
+          "reason": {
+            "description": "Why the command was refused.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "command",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "FlushAccepted": {
+        "properties": {
+          "enabled": {
+            "description": "Whether clip boundaries flush the output to black.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "type": "object"
+      },
+      "QueueUpdate": {
+        "properties": {
+          "generation": {
+            "description": "Waiting/in-flight builds, front first.",
+            "items": {
+              "properties": {
+                "build_seconds": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "clip_id": {
+                  "type": "string"
+                },
+                "continue_mode": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "frames": {
+                  "type": "integer"
+                },
+                "has_first_frame": {
+                  "type": "boolean"
+                },
+                "has_last_frame": {
+                  "type": "boolean"
+                },
+                "has_reference_audio": {
+                  "type": "boolean"
+                },
+                "has_reference_image": {
+                  "type": "boolean"
+                },
+                "metadata": {
+                  "type": "string"
+                },
+                "prompt": {
+                  "type": "string"
+                },
+                "prompt_prefix": {
+                  "type": "string"
+                },
+                "ready": {
+                  "type": "boolean"
+                },
+                "reference_audio_count": {
+                  "type": "integer"
+                },
+                "reference_image_count": {
+                  "type": "integer"
+                },
+                "seconds": {
+                  "type": "number"
+                },
+                "seed": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "clip_id",
+                "prompt",
+                "metadata",
+                "frames",
+                "seconds",
+                "seed",
+                "ready"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "history": {
+            "description": "Always empty: a played clip is not listed here and cannot be replayed. To continue from a generated clip, pass its clip_id as `enqueue.continue_from_clip_id`.",
+            "items": {
+              "properties": {
+                "build_seconds": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "clip_id": {
+                  "type": "string"
+                },
+                "continue_mode": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "frames": {
+                  "type": "integer"
+                },
+                "has_first_frame": {
+                  "type": "boolean"
+                },
+                "has_last_frame": {
+                  "type": "boolean"
+                },
+                "has_reference_audio": {
+                  "type": "boolean"
+                },
+                "has_reference_image": {
+                  "type": "boolean"
+                },
+                "metadata": {
+                  "type": "string"
+                },
+                "prompt": {
+                  "type": "string"
+                },
+                "prompt_prefix": {
+                  "type": "string"
+                },
+                "ready": {
+                  "type": "boolean"
+                },
+                "reference_audio_count": {
+                  "type": "integer"
+                },
+                "reference_image_count": {
+                  "type": "integer"
+                },
+                "seconds": {
+                  "type": "number"
+                },
+                "seed": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "clip_id",
+                "prompt",
+                "metadata",
+                "frames",
+                "seconds",
+                "seed",
+                "ready"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "playout": {
+            "description": "Built clips ready to play, front first.",
+            "items": {
+              "properties": {
+                "build_seconds": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "clip_id": {
+                  "type": "string"
+                },
+                "continue_mode": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "frames": {
+                  "type": "integer"
+                },
+                "has_first_frame": {
+                  "type": "boolean"
+                },
+                "has_last_frame": {
+                  "type": "boolean"
+                },
+                "has_reference_audio": {
+                  "type": "boolean"
+                },
+                "has_reference_image": {
+                  "type": "boolean"
+                },
+                "metadata": {
+                  "type": "string"
+                },
+                "prompt": {
+                  "type": "string"
+                },
+                "prompt_prefix": {
+                  "type": "string"
+                },
+                "ready": {
+                  "type": "boolean"
+                },
+                "reference_audio_count": {
+                  "type": "integer"
+                },
+                "reference_image_count": {
+                  "type": "integer"
+                },
+                "seconds": {
+                  "type": "number"
+                },
+                "seed": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "clip_id",
+                "prompt",
+                "metadata",
+                "frames",
+                "seconds",
+                "seed",
+                "ready"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "generation",
+          "playout",
+          "history"
+        ],
+        "type": "object"
+      },
+      "ReactorUploadReference": {
+        "description": "Reference to a file uploaded via the Reactor upload protocol.",
+        "format": "reactor-upload-reference",
+        "properties": {
+          "mime_type": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer"
+          },
+          "upload_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "upload_id",
+          "name",
+          "mime_type",
+          "size"
+        ],
+        "type": "object"
+      },
+      "SeedAccepted": {
+        "properties": {
+          "seed": {
+            "description": "Next automatically assigned seed.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "seed"
+        ],
+        "type": "object"
+      },
+      "SessionReset": {
+        "properties": {
+          "cleared_clips": {
+            "description": "Clips removed from both queues, excluding the playing clip.",
+            "type": "integer"
+          },
+          "was_playing": {
+            "description": "Whether reset cut an armed or playing clip.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "cleared_clips",
+          "was_playing"
+        ],
+        "type": "object"
+      },
+      "StateUpdate": {
+        "properties": {
+          "aspect": {
+            "description": "Session aspect ratio.",
+            "type": "string"
+          },
+          "autoplay": {
+            "description": "Ready clips start automatically when idle.",
+            "type": "boolean"
+          },
+          "clip_seconds": {
+            "description": "Actual duration used by enqueues without their own seconds.",
+            "type": "number"
+          },
+          "clip_seconds_choices": {
+            "description": "The durations, in seconds, that enqueue and set_clip_seconds accept.",
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "clips_played": {
+            "description": "Clips finished or stopped during this session.",
+            "type": "integer"
+          },
+          "flush_on_clip_end": {
+            "description": "True flushes to black at boundaries; false holds the last frame and avoids flushing between ready autoplay clips.",
+            "type": "boolean"
+          },
+          "generation_capacity": {
+            "description": "Maximum generation queue size.",
+            "type": "integer"
+          },
+          "generation_queued": {
+            "description": "Clips in the generation queue, including the running build.",
+            "type": "integer"
+          },
+          "height": {
+            "description": "Output video height in pixels.",
+            "type": "integer"
+          },
+          "playing": {
+            "description": "A clip is armed or playing on the output tracks.",
+            "type": "boolean"
+          },
+          "playing_clip_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Playing clip UUID, or null when idle."
+          },
+          "playout_capacity": {
+            "description": "Maximum ready queue size; building pauses while full.",
+            "type": "integer"
+          },
+          "playout_queued": {
+            "description": "Ready clips waiting to play.",
+            "type": "integer"
+          },
+          "seconds_sent": {
+            "description": "Seconds sent on the tracks during this session.",
+            "type": "number"
+          },
+          "seed": {
+            "description": "Next automatically assigned seed.",
+            "type": "integer"
+          },
+          "valid_commands": {
+            "description": "Commands permitted by current queue/playback state; their arguments still need validation.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "width": {
+            "description": "Output video width in pixels.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "clip_seconds",
+          "clip_seconds_choices",
+          "seed",
+          "autoplay",
+          "flush_on_clip_end",
+          "aspect",
+          "width",
+          "height",
+          "playing",
+          "playing_clip_id",
+          "generation_queued",
+          "generation_capacity",
+          "playout_queued",
+          "playout_capacity",
+          "clips_played",
+          "seconds_sent",
+          "valid_commands"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "Queue reference-conditioned clips and play synchronized audio/video.",
+    "title": "reactor/fast-h3-omni",
+    "version": "v0.0.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/events/enqueue": {
+      "post": {
+        "operationId": "enqueue",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "continue_from_clip_id": {
+                    "default": "",
+                    "description": "UUID of a generated clip to continue temporally from, carried as continue_mode says (by default its motion, camera and audio carry across the boundary) while this clip's own references, when it carries any, still drive appearance. Blank for an independent clip. The source must have finished generating in this session at the current canvas and still be retained (the 8 most recent clips are); an id naming no retained clip is refused.",
+                    "type": "string",
+                    "x-reactor-moderate": false
+                  },
+                  "continue_mode": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "How continue_from_clip_id carries the earlier clip: latent (the default) conditions on its last frames and their audio, so motion, camera and audio carry across the boundary; frame pins its final frame as this clip's first frame and conditions on its whole soundtrack as a reference audio (voice, ambience, music; not a sample-exact splice at the boundary), labelled and counted as the latent tail's soundtrack is, while motion restarts from that picture; the model prepends '<Audio N> is the soundtrack of the previous clip. The target video's audio continues <Audio N> seamlessly, keeping its voices, ambience and music.' and a blank line to the prompt, N being that soundtrack's label (the number of uploaded audio clips plus one), reported as prompt_prefix and counted toward the prompt's token limit; it needs at least one reference image in the same request (last_frame_image may be added, first_frame_image is refused). Other values are refused, as is continue_mode without continue_from_clip_id.",
+                    "enum": [
+                      "latent",
+                      "frame"
+                    ],
+                    "x-reactor-moderate": false
+                  },
+                  "first_frame_image": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/ReactorUploadReference"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "One optional JPEG, PNG or WebP image the clip's first frame is pinned to, fitted to the canvas (stretched). A keyframe, not a reference: it takes no Picture label. Needs at least one reference image in the same request. Refused with continue_from_clip_id: a frame continuation supplies its own first frame, and a latent continuation takes no keyframes.",
+                    "x-reactor-moderate": true
+                  },
+                  "last_frame_image": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/ReactorUploadReference"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "One optional JPEG, PNG or WebP image the clip's last frame is pinned to, fitted to the canvas (scaled to cover and centre-cropped after a first keyframe; stretched when it is the only one). A keyframe, not a reference: it takes no Picture label. Needs at least one reference image in the same request. With continue_from_clip_id it needs continue_mode frame.",
+                    "x-reactor-moderate": true
+                  },
+                  "metadata": {
+                    "default": "",
+                    "description": "Opaque client string, up to 2000 characters, echoed unchanged with the clip.",
+                    "maxLength": 2000.0,
+                    "type": "string",
+                    "x-reactor-moderate": true
+                  },
+                  "position": {
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "Generation queue position: 0 is the next build; omitted or past the end appends. The running build is unaffected.",
+                    "minimum": 0.0,
+                    "x-reactor-moderate": false
+                  },
+                  "prompt": {
+                    "default": "",
+                    "description": "What the clip should show and sound like; stored unchanged and never truncated. Together with the references' vision tokens it must fit the deployment's text budget; an over-long request is refused, not cut.",
+                    "type": "string",
+                    "x-reactor-moderate": true
+                  },
+                  "reference_audio": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/ReactorUploadReference"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "One optional WAV, MP3, AAC/M4A, OGG/Opus, FLAC or WebM clip, 2–15 seconds, mono or stereo, whose voice or soundscape the generated soundtrack is conditioned on. Name it Audio 1 in the prompt's subject_definitions and say which it is — a speaker's voice-timbre reference, or a track to reuse; without that sentence the model has a waveform and no role for it. Supply this or reference_audios, not both.",
+                    "x-reactor-moderate": true
+                  },
+                  "reference_audios": {
+                    "anyOf": [
+                      {
+                        "items": {
+                          "$ref": "#/components/schemas/ReactorUploadReference"
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "Ordered list of up to 3 uploaded audio clips (WAV, MP3, AAC/M4A, OGG/Opus, FLAC or WebM), each 2–15 seconds, mono or stereo. In the prompt, Audio 1 names the first, Audio 2 the second, and so on, and each needs its role stated in subject_definitions. With continue_from_clip_id (either continue_mode) at most 2 are accepted: the continued clip's own soundtrack takes the next audio label after the uploaded ones (Audio 1 with none, Audio 3 with two). Audio must accompany at least one reference image, or a continue_from_clip_id naming an already-generated clip, whose trailing video carries it; an id naming no such clip is refused rather than ignored. Supply this or reference_audio, not both.",
+                    "x-reactor-moderate": true
+                  },
+                  "reference_image": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/ReactorUploadReference"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "One optional JPEG, PNG or WebP reference for this clip. Guides subjects and appearance, not a keyframe. Omit it, and reference_images, for a clip generated from the prompt alone. Supply this or reference_images, not both.",
+                    "x-reactor-moderate": true
+                  },
+                  "reference_images": {
+                    "anyOf": [
+                      {
+                        "items": {
+                          "$ref": "#/components/schemas/ReactorUploadReference"
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "Ordered list of up to 9 uploaded JPEG, PNG or WebP references; omitted or empty generates from the prompt alone. In the prompt, Picture 1 names the first image, Picture 2 the second, and so on. Large images count against the deployment's budget, so fewer may be accepted. Supply this or reference_image, not both. Each clip retains its own list, including while other clips build or play.",
+                    "x-reactor-moderate": true
+                  },
+                  "seconds": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "Clip duration in seconds: one of 5.875, 8, 10.125, 12.25 or 14.375, the lengths whose audio is exactly as long as the video. Other values are refused. Omit to use the session default.",
+                    "enum": [
+                      5.875,
+                      8.0,
+                      10.125,
+                      12.25,
+                      14.375
+                    ],
+                    "x-reactor-moderate": false
+                  },
+                  "seed": {
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "Omitted or null uses and advances the default seed. An explicit seed leaves the default unchanged.",
+                    "minimum": 0.0,
+                    "x-reactor-moderate": false
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClipQueued"
+                }
+              }
+            },
+            "description": "ClipQueued"
+          }
+        },
+        "summary": "Queue a clip at position or at the back: a prompt on its own, or a prompt with up to 9 reference images and up to 3 reference audio clips, and optionally a first and/or last keyframe beside at least one reference image. Each clip keeps its own prompt, ordered references and keyframes: new uploads do not alter earlier requests. Images guide appearance, audio conditions the generated soundtrack; neither is a fixed first or last frame, while first_frame_image and last_frame_image pin the clip's first and last frames. Replies clip_queued and broadcasts queue_update and state_update; completion emits clip_generated. A refusal fails the call with a code and is also broadcast as command_error: empty_prompt for empty text, metadata_too_long, queue_full for a full generation queue, invalid_image for a reference image or keyframe that does not decode, invalid_audio for a reference audio that does not decode or is outside 2-15 seconds, request_rejected for a request larger than the deployment admits, and invalid_request for audio without an image or continuation, keyframes without a reference image, a continue_mode other than latent or frame or without continue_from_clip_id, keyframes with a latent continuation, first_frame_image with a frame continuation, too many references or invalid parameters."
+      }
+    },
+    "/events/get_queue": {
+      "post": {
+        "operationId": "get_queue",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueUpdate"
+                }
+              }
+            },
+            "description": "QueueUpdate"
+          }
+        },
+        "summary": "Reply queue_update with both queues in full. The history field is always empty: a played clip is not listed and cannot be replayed, though a generated clip can still seed a new one through `enqueue.continue_from_clip_id`. Valid at any time."
+      }
+    },
+    "/events/get_state": {
+      "post": {
+        "operationId": "get_state",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StateUpdate"
+                }
+              }
+            },
+            "description": "StateUpdate"
+          }
+        },
+        "summary": "Reply state_update with defaults, capacities, playback progress and valid_commands. Valid at any time."
+      }
+    },
+    "/events/move": {
+      "post": {
+        "operationId": "move",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "clip_id": {
+                    "default": "",
+                    "description": "UUID of a queued clip.",
+                    "type": "string",
+                    "x-reactor-moderate": false
+                  },
+                  "position": {
+                    "default": 0.0,
+                    "description": "Position in its current queue; past the end appends.",
+                    "minimum": 0.0,
+                    "type": "integer",
+                    "x-reactor-moderate": false
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClipMoved"
+                }
+              }
+            },
+            "description": "ClipMoved"
+          }
+        },
+        "summary": "Reposition within the current queue, 0 = front. A running build is unaffected. Replies clip_moved and emits queue_update; a refusal fails the call with a code and is also broadcast as command_error: unknown_clip for a missing/unknown id, invalid_position for an invalid position."
+      }
+    },
+    "/events/play": {
+      "post": {
+        "operationId": "play",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "clip_id": {
+                    "default": "",
+                    "description": "UUID of a ready clip; blank takes the playout front.",
+                    "type": "string",
+                    "x-reactor-moderate": false
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Command accepted"
+          }
+        },
+        "summary": "Play the front ready clip, or a named ready clip. Consumes it and emits clip_started, queue_update and state_update. A refusal fails the call with a code and is also broadcast as command_error: already_playing, or no_ready_clip when no matching ready clip exists."
+      }
+    },
+    "/events/pop": {
+      "post": {
+        "operationId": "pop",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "clip_id": {
+                    "default": "",
+                    "description": "UUID of the clip to remove from either queue.",
+                    "type": "string",
+                    "x-reactor-moderate": false
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClipPopped"
+                }
+              }
+            },
+            "description": "ClipPopped"
+          }
+        },
+        "summary": "Remove a clip from its queue; reply clip_popped and emit queue_update and state_update. A running build finishes but is discarded. Fails the call with unknown_clip, also broadcast as command_error, for a missing/unknown id. Use stop for the playing clip."
+      }
+    },
+    "/events/reset": {
+      "post": {
+        "operationId": "reset",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionReset"
+                }
+              }
+            },
+            "description": "SessionReset"
+          }
+        },
+        "summary": "Drop both queues, cut playback, restore defaults and clear tracks. Replies session_reset; emits queue_update, state_update and clip_stopped if playing. In-flight results are discarded."
+      }
+    },
+    "/events/set_autoplay": {
+      "post": {
+        "operationId": "set_autoplay",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "enabled": {
+                    "default": false,
+                    "description": "True plays the ready queue; false waits for play after each clip.",
+                    "type": "boolean",
+                    "x-reactor-moderate": false
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoplayAccepted"
+                }
+              }
+            },
+            "description": "AutoplayAccepted"
+          }
+        },
+        "summary": "Automatically play ready clips whenever idle. Empty queues wait; no prompts are generated automatically. Replies autoplay_accepted and emits state_update."
+      }
+    },
+    "/events/set_canvas": {
+      "post": {
+        "operationId": "set_canvas",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "aspect": {
+                    "default": "16:9",
+                    "description": "Choose 16:9 (1344x768), 1:1 (768x768), 9:16 (768x1344), or 4:3 (1024x768).",
+                    "enum": [
+                      "16:9",
+                      "1:1",
+                      "9:16",
+                      "4:3"
+                    ],
+                    "type": "string",
+                    "x-reactor-moderate": false
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CanvasAccepted"
+                }
+              }
+            },
+            "description": "CanvasAccepted"
+          }
+        },
+        "summary": "Set the canvas while both queues and playback are empty. Replies canvas_accepted and emits state_update; a refusal fails the call with a code and is also broadcast as command_error: invalid_aspect for an unsupported aspect, session_not_empty for a nonempty session."
+      }
+    },
+    "/events/set_clip_seconds": {
+      "post": {
+        "operationId": "set_clip_seconds",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "seconds": {
+                    "default": 14.375,
+                    "description": "Clip duration in seconds: one of 5.875, 8, 10.125, 12.25 or 14.375, the lengths whose audio is exactly as long as the video. Other values are refused. The reply reports the duration and frame count.",
+                    "enum": [
+                      5.875,
+                      8.0,
+                      10.125,
+                      12.25,
+                      14.375
+                    ],
+                    "type": "number",
+                    "x-reactor-moderate": false
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClipLengthAccepted"
+                }
+              }
+            },
+            "description": "ClipLengthAccepted"
+          }
+        },
+        "summary": "Set the duration for future enqueues: one of 5.875, 8, 10.125, 12.25 or 14.375 seconds. Replies clip_length_accepted and emits state_update; an invalid length fails the call with invalid_seconds and is also broadcast as command_error. Queued clips keep their lengths."
+      }
+    },
+    "/events/set_flush_on_clip_end": {
+      "post": {
+        "operationId": "set_flush_on_clip_end",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "enabled": {
+                    "default": true,
+                    "description": "True flushes to black; false holds the last frame and avoids flushing between autoplay clips.",
+                    "type": "boolean",
+                    "x-reactor-moderate": false
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlushAccepted"
+                }
+              }
+            },
+            "description": "FlushAccepted"
+          }
+        },
+        "summary": "Choose black or a held last frame at boundaries. Off carries the playback clock across ready autoplay clips without flushing. Does not guarantee visual continuity; reset always clears tracks. Replies flush_accepted and emits state_update."
+      }
+    },
+    "/events/set_seed": {
+      "post": {
+        "operationId": "set_seed",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "seed": {
+                    "default": 1000.0,
+                    "description": "Nonnegative default seed; queued clips keep their seeds.",
+                    "minimum": 0.0,
+                    "type": "integer",
+                    "x-reactor-moderate": false
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeedAccepted"
+                }
+              }
+            },
+            "description": "SeedAccepted"
+          }
+        },
+        "summary": "Set the advancing default seed for future enqueues. Replies seed_accepted and emits state_update; an invalid seed fails the call with invalid_seed and is also broadcast as command_error. Explicit per-clip seeds do not advance it."
+      }
+    },
+    "/events/stop": {
+      "post": {
+        "operationId": "stop",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Command accepted"
+          }
+        },
+        "summary": "Cut playback and emit clip_stopped and state_update; queues are untouched. Under autoplay this skips to the next clip. Fails the call with not_playing, also broadcast as command_error, when nothing is playing."
+      }
+    }
+  },
+  "webhooks": {
+    "autoplay_accepted": {
+      "post": {
+        "operationId": "autoplay_accepted",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutoplayAccepted"
+              }
+            }
+          },
+          "required": true
+        },
+        "summary": "Emitted as the correlated reply when set_autoplay is accepted."
+      }
+    },
+    "canvas_accepted": {
+      "post": {
+        "operationId": "canvas_accepted",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CanvasAccepted"
+              }
+            }
+          },
+          "required": true
+        },
+        "summary": "Emitted as the correlated reply when set_canvas is accepted."
+      }
+    },
+    "clip_failed": {
+      "post": {
+        "operationId": "clip_failed",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClipFailed"
+              }
+            }
+          },
+          "required": true
+        },
+        "summary": "Emitted when generation fails; the clip is removed and the queue moves on."
+      }
+    },
+    "clip_finished": {
+      "post": {
+        "operationId": "clip_finished",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClipFinished"
+              }
+            }
+          },
+          "required": true
+        },
+        "summary": "Emitted when all frames and synchronized audio have been sent."
+      }
+    },
+    "clip_generated": {
+      "post": {
+        "operationId": "clip_generated",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClipGenerated"
+              }
+            }
+          },
+          "required": true
+        },
+        "summary": "Emitted when a build enters the playout queue."
+      }
+    },
+    "clip_length_accepted": {
+      "post": {
+        "operationId": "clip_length_accepted",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClipLengthAccepted"
+              }
+            }
+          },
+          "required": true
+        },
+        "summary": "Emitted as the correlated reply when set_clip_seconds is accepted."
+      }
+    },
+    "clip_moved": {
+      "post": {
+        "operationId": "clip_moved",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClipMoved"
+              }
+            }
+          },
+          "required": true
+        },
+        "summary": "Emitted as the correlated reply when move changes queue order."
+      }
+    },
+    "clip_popped": {
+      "post": {
+        "operationId": "clip_popped",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClipPopped"
+              }
+            }
+          },
+          "required": true
+        },
+        "summary": "Emitted as the correlated reply when pop removes a queued clip."
+      }
+    },
+    "clip_queued": {
+      "post": {
+        "operationId": "clip_queued",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClipQueued"
+              }
+            }
+          },
+          "required": true
+        },
+        "summary": "Emitted as the correlated reply when enqueue accepts a clip."
+      }
+    },
+    "clip_started": {
+      "post": {
+        "operationId": "clip_started",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClipStarted"
+              }
+            }
+          },
+          "required": true
+        },
+        "summary": "Emitted when a clip starts sending to the output tracks."
+      }
+    },
+    "clip_stopped": {
+      "post": {
+        "operationId": "clip_stopped",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClipStopped"
+              }
+            }
+          },
+          "required": true
+        },
+        "summary": "Emitted when stop or reset cuts a clip; it cannot be resumed."
+      }
+    },
+    "command_error": {
+      "post": {
+        "operationId": "command_error",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommandError"
+              }
+            }
+          },
+          "required": true
+        },
+        "summary": "Emitted to every client when a command is refused without changing the queue/defaults.\n\nThe refused call itself also fails, with the same reason and a stable error\ncode. Read the failure on the call; this broadcast stays until the next\nmajor release."
+      }
+    },
+    "flush_accepted": {
+      "post": {
+        "operationId": "flush_accepted",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlushAccepted"
+              }
+            }
+          },
+          "required": true
+        },
+        "summary": "Emitted as the correlated reply when set_flush_on_clip_end is accepted."
+      }
+    },
+    "queue_update": {
+      "post": {
+        "operationId": "queue_update",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QueueUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "summary": "Emitted on connect and queue changes; also answers get_queue."
+      }
+    },
+    "seed_accepted": {
+      "post": {
+        "operationId": "seed_accepted",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SeedAccepted"
+              }
+            }
+          },
+          "required": true
+        },
+        "summary": "Emitted as the correlated reply when set_seed is accepted."
+      }
+    },
+    "session_reset": {
+      "post": {
+        "operationId": "session_reset",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionReset"
+              }
+            }
+          },
+          "required": true
+        },
+        "summary": "Emitted as the correlated reply when reset clears the playlist and defaults."
+      }
+    },
+    "state_update": {
+      "post": {
+        "operationId": "state_update",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StateUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "summary": "Emitted on connect and after session state changes; also answers get_state."
+      }
+    }
+  },
+  "x-reactor": {
+    "tracks": [
+      {
+        "direction": "out",
+        "kind": "video",
+        "name": "main_video"
+      },
+      {
+        "direction": "out",
+        "kind": "audio",
+        "name": "main_audio"
+      }
+    ]
+  }
+}

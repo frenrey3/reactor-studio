@@ -1,0 +1,102 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   REACTOR STUDIO // DESIGN TOKENS (Mission Control × DaVinci Resolve)
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+:root {
+  /* Space Obsidian Surfaces */
+  --bg-void: #05070b;
+  --bg-canvas: #080b11;
+  --bg-panel: #0e131c;
+  --bg-panel-elevated: #131a26;
+  --bg-field: #090d14;
+  --bg-hover: #192232;
+  --bg-selected: #1d283b;
+
+  /* Hairline Technical Borders */
+  --border-subtle: rgba(148, 174, 212, 0.11);
+  --border-default: rgba(148, 174, 212, 0.19);
+  --border-strong: rgba(148, 174, 212, 0.34);
+
+  /* Signal & Telemetry Palette */
+  --amber: #f5a623;
+  --amber-bright: #ffc154;
+  --amber-dim: rgba(245, 166, 35, 0.14);
+  --amber-border: rgba(245, 166, 35, 0.45);
+
+  --cyan: #38bdf8;
+  --cyan-dim: rgba(56, 189, 248, 0.13);
+  --cyan-border: rgba(56, 189, 248, 0.4);
+
+  --emerald: #34d399;
+  --emerald-dim: rgba(52, 211, 153, 0.13);
+  --emerald-border: rgba(52, 211, 153, 0.4);
+
+  --crimson: #f87171;
+  --crimson-dim: rgba(248, 113, 113, 0.14);
+  --crimson-border: rgba(248, 113, 113, 0.42);
+
+  /* Text Hierarchy */
+  --text-primary: #edf2f8;
+  --text-secondary: #a2b2c8;
+  --text-muted: #67778e;
+  --text-inverse: #090d14;
+
+  /* Typography */
+  --font-sans: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "Cascadia Code", "JetBrains Mono", "Consolas", ui-monospace, monospace;
+
+  /* Geometry & Motion */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --shadow-panel: 0 12px 32px rgba(0, 0, 0, 0.45);
+  --shadow-glow-amber: 0 0 22px rgba(245, 166, 35, 0.25);
+  --shadow-glow-cyan: 0 0 18px rgba(56, 189, 248, 0.22);
+  --ease-snappy: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: var(--bg-void);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(9, 13, 20, 0.65);
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 174, 212, 0.22);
+  border-radius: 99px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 174, 212, 0.38);
+}
+
+.hidden {
+  display: none !important;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}

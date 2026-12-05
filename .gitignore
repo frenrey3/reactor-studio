@@ -1,18 +1,26 @@
+# Front-end: node_modules nunca, pero dist SÍ se versiona para que
+# `python main.py` funcione tras clonar sin necesidad de npm.
+web/node_modules/
+web/.vite/
+web/dist/**/*.map
+
 # Entornos virtuales y cachés de Python
 .venv/
 venv/
 __pycache__/
 *.py[cod]
 *.egg-info/
-build/
-dist/
+/build/
+/dist/
 
 # Estado local del proyecto (nunca versionar)
 data/project.json
 data/references/*
 !data/references/.gitkeep
-data/schemas/*
-!data/schemas/.gitkeep
+
+# NOTA: data/schemas/*.json SÍ se versiona a propósito. Son los esquemas
+# OpenAPI que devuelve request_schema() y son la fuente de verdad de los
+# comandos y parámetros de cada motor.
 
 # Clips y grabaciones descargadas de Reactor
 outputs/*

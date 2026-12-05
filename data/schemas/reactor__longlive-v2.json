@@ -1,0 +1,783 @@
+{
+  "components": {
+    "schemas": {
+      "ChunkComplete": {
+        "properties": {
+          "active_prompt": {
+            "description": "The prompt used to generate this chunk.",
+            "type": "string"
+          },
+          "chunk_index": {
+            "description": "Index of this chunk within the current scene. Restarts at 0 after every hard `scene_cut`; use `session_chunk` for the cumulative count since `start`.",
+            "type": "integer"
+          },
+          "frames_emitted": {
+            "description": "Running total of frames emitted since the last `reset` or connect.",
+            "type": "integer"
+          },
+          "session_chunk": {
+            "description": "Session-wide chunk count — total chunks since the most recent `start`. Keeps counting across cuts.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "chunk_index",
+          "session_chunk",
+          "frames_emitted",
+          "active_prompt"
+        ],
+        "type": "object"
+      },
+      "CommandError": {
+        "properties": {
+          "command": {
+            "description": "Name of the command that was rejected.",
+            "type": "string"
+          },
+          "reason": {
+            "description": "Human-readable explanation of why the command was rejected.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "command",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "GenerationComplete": {
+        "properties": {
+          "total_chunks": {
+            "description": "Total number of chunks produced by the run.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_chunks"
+        ],
+        "type": "object"
+      },
+      "GenerationPaused": {
+        "properties": {
+          "chunk_index": {
+            "description": "Index of the last completed chunk before pausing.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "chunk_index"
+        ],
+        "type": "object"
+      },
+      "GenerationReset": {
+        "properties": {
+          "reason": {
+            "description": "Short human-readable reason the reset was issued.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "type": "object"
+      },
+      "GenerationResumed": {
+        "properties": {
+          "chunk_index": {
+            "description": "Index of the next chunk to be generated.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "chunk_index"
+        ],
+        "type": "object"
+      },
+      "GenerationStarted": {
+        "properties": {
+          "chunk_num": {
+            "description": "Total number of chunks the run will produce.",
+            "type": "integer"
+          },
+          "frame_num": {
+            "description": "Total number of pixel frames the run will emit.",
+            "type": "integer"
+          },
+          "prompt": {
+            "description": "The prompt active at the start of generation.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "prompt",
+          "chunk_num",
+          "frame_num"
+        ],
+        "type": "object"
+      },
+      "ReactorUploadReference": {
+        "description": "Reference to a file uploaded via the Reactor upload protocol.",
+        "format": "reactor-upload-reference",
+        "properties": {
+          "mime_type": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer"
+          },
+          "upload_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "upload_id",
+          "name",
+          "mime_type",
+          "size"
+        ],
+        "type": "object"
+      },
+      "SceneCut": {
+        "properties": {
+          "at_session_chunk": {
+            "description": "Session-wide chunk count at which the cut fired (total chunks since the most recent `start`).",
+            "type": "integer"
+          },
+          "prompt": {
+            "description": "The prompt the scene was cut to.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "prompt",
+          "at_session_chunk"
+        ],
+        "type": "object"
+      },
+      "SceneCutScheduled": {
+        "properties": {
+          "at_session_chunk": {
+            "description": "Session-wide chunk count at which the scheduled cut fires (total chunks since the most recent `start`).",
+            "type": "integer"
+          },
+          "prompt": {
+            "description": "The prompt scheduled for the scene cut.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "prompt",
+          "at_session_chunk"
+        ],
+        "type": "object"
+      },
+      "ShotScheduled": {
+        "properties": {
+          "at_session_chunk": {
+            "description": "Session-wide chunk count at which the scheduled shot change fires (i.e. after this many total chunks since `start`).",
+            "type": "integer"
+          },
+          "prompt": {
+            "description": "The prompt scheduled for the soft shot change.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "prompt",
+          "at_session_chunk"
+        ],
+        "type": "object"
+      },
+      "ShotSet": {
+        "properties": {
+          "prompt": {
+            "description": "The shot prompt that was accepted.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "prompt"
+        ],
+        "type": "object"
+      },
+      "State": {
+        "properties": {
+          "current_chunk": {
+            "description": "Index of the last completed chunk within the current scene. Restarts at 0 after every hard `scene_cut`.",
+            "type": "integer"
+          },
+          "current_frame": {
+            "description": "Running total of frames emitted since the last `reset` or connect.",
+            "type": "integer"
+          },
+          "current_prompt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The prompt currently driving generation, or null when none is set."
+          },
+          "has_prompt": {
+            "description": "True once a shot prompt has been set for the session.",
+            "type": "boolean"
+          },
+          "paused": {
+            "description": "True while generation is paused via `pause`.",
+            "type": "boolean"
+          },
+          "running": {
+            "description": "True while the model is actively producing frames (started and not paused).",
+            "type": "boolean"
+          },
+          "scheduled_scene_cuts": {
+            "description": "Sorted chunk indices at which scheduled hard cuts will fire, as session-wide chunk counts.",
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "scheduled_shots": {
+            "description": "Sorted chunk indices at which scheduled soft shot changes will fire, as session-wide chunk counts.",
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "seed": {
+            "description": "Current value of the `seed` input field.",
+            "type": "integer"
+          },
+          "session_chunk": {
+            "description": "Session-wide chunk count — total chunks since the most recent `start`. Keeps counting across cuts; zeros on `start` and `reset`. This is the clock that scheduled cuts and shots fire against.",
+            "type": "integer"
+          },
+          "started": {
+            "description": "True once `start` has been accepted. Reset to false by `reset`.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "running",
+          "started",
+          "paused",
+          "current_chunk",
+          "session_chunk",
+          "current_frame",
+          "current_prompt",
+          "has_prompt",
+          "seed",
+          "scheduled_scene_cuts",
+          "scheduled_shots"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "",
+    "title": "reactor/longlive-v2",
+    "version": "v0.0.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/events/pause": {
+      "post": {
+        "operationId": "pause",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenerationPaused"
+                }
+              }
+            },
+            "description": "GenerationPaused"
+          }
+        },
+        "summary": "Pause generation after the current chunk finishes. Valid only while generating (after `start`, not already paused). Emits `generation_paused` and `state` on success. A refusal fails the call with a code and is also broadcast as `command_error`: `not_generating` when no run is live, `already_paused` when it is already paused."
+      }
+    },
+    "/events/reset": {
+      "post": {
+        "operationId": "reset",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenerationReset"
+                }
+              }
+            },
+            "description": "GenerationReset"
+          }
+        },
+        "summary": "Abort the current run, clear the active prompt and any scheduled cuts or shots, and return to the waiting state. Always succeeds — there is no `command_error` path. Emits `generation_reset` and `state`. After reset the session is back to its just-connected state: the client must call `set_shot` again before `start` will succeed."
+      }
+    },
+    "/events/resume": {
+      "post": {
+        "operationId": "resume",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenerationResumed"
+                }
+              }
+            },
+            "description": "GenerationResumed"
+          }
+        },
+        "summary": "Resume generation from a previous `pause`. Valid only when the session is paused. Emits `generation_resumed` and `state` on success. A refusal fails the call with a code and is also broadcast as `command_error`: `not_paused` when the session is not paused."
+      }
+    },
+    "/events/scene_cut": {
+      "post": {
+        "operationId": "scene_cut",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "prompt": {
+                    "default": "",
+                    "description": "What the new scene should show, in natural language. Queued for the next chunk boundary, where it replaces the current scene wholesale (memory wiped, a fresh start). Calling `scene_cut` again before the next chunk fires overwrites the queued prompt.",
+                    "type": "string",
+                    "x-reactor-moderate": true
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Command accepted"
+          }
+        },
+        "summary": "Cut to an unrelated scene mid-stream. A *hard* cut: the model's memory is wiped and generation restarts from the new prompt, giving a clean break with no carry-over of motion, identity, or world. The cut lands at the next chunk boundary and costs a one-time ~150-300ms transition; the per-scene chunk counter (`current_chunk`) restarts at 0 while the session-wide `session_chunk` keeps counting. Use it for a genuine change of scene — new subject, new place, new world. For a lighter change that stays in the same continuous scene (new framing, action, or subject with memory preserved) use `set_shot` instead. Emits `scene_cut` and `state` when the next chunk fires. A refusal fails the call with a code and is also broadcast as `command_error`: `empty_prompt` when the prompt is empty, `run_finished` when a previous run has finished (call `reset` first)."
+      }
+    },
+    "/events/schedule_scene_cut": {
+      "post": {
+        "operationId": "schedule_scene_cut",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "at_session_chunk": {
+                    "default": -1.0,
+                    "description": "Chunk index at which the cut fires, counted as total chunks since the most recent `start`. Must be ≥ 0, with no upper bound — schedule beyond the run length to fire after earlier cuts. A target that has already passed never fires.",
+                    "type": "integer",
+                    "x-reactor-moderate": false
+                  },
+                  "prompt": {
+                    "default": "",
+                    "description": "What the scene should show when the target chunk is reached, in natural language. Held server-side until then so the cut fires with no delay. Scheduling at an `at_session_chunk` already in the schedule replaces that entry; entries whose target chunk has already passed never fire.",
+                    "type": "string",
+                    "x-reactor-moderate": true
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SceneCutScheduled"
+                }
+              }
+            },
+            "description": "SceneCutScheduled"
+          }
+        },
+        "summary": "Schedule a hard `scene_cut` to fire at a specific chunk index, instead of cutting immediately. This removes the network round-trip race for frame-accurate cuts: the cut lands exactly when `session_chunk` reaches the target, no matter when the command arrives, and with no activation delay. `at_session_chunk` counts total chunks since the most recent `start` and keeps counting across cuts, so scheduling at 10 and 20 fires both as the session reaches those counts. Use this to script a multi-scene sequence up front. Emits `scene_cut_scheduled` and `state` on success. A refusal fails the call with a code and is also broadcast as `command_error`: `empty_prompt` when the prompt is empty, `invalid_chunk` when `at_session_chunk` is negative, `run_finished` when a previous run has finished (call `reset` first)."
+      }
+    },
+    "/events/schedule_shot": {
+      "post": {
+        "operationId": "schedule_shot",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "at_session_chunk": {
+                    "default": -1.0,
+                    "description": "Chunk index at which the shot change fires, counted as total chunks since the most recent `start`. Must be ≥ 0, with no upper bound — schedule beyond the run length to fire after earlier cuts. A target that has already passed never fires.",
+                    "type": "integer",
+                    "x-reactor-moderate": false
+                  },
+                  "prompt": {
+                    "default": "",
+                    "description": "What the shot should change to when the target chunk is reached, in natural language. Held server-side until then so the change fires with no delay. Scheduling at an `at_session_chunk` already in the schedule replaces that entry; entries whose target chunk has already passed never fire.",
+                    "type": "string",
+                    "x-reactor-moderate": true
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShotScheduled"
+                }
+              }
+            },
+            "description": "ShotScheduled"
+          }
+        },
+        "summary": "Schedule a soft `set_shot` change to fire at a specific chunk index, instead of changing immediately. Same memory-preserving transition as a mid-stream `set_shot`, but planted ahead of time so it lands frame-accurately without a network round-trip race or activation delay. Use `schedule_shot` for changes within the same continuous scene and `schedule_scene_cut` for clean breaks to a new scene. `at_session_chunk` counts total chunks since the most recent `start` and keeps counting across cuts. Note: a shot scheduled at `at_session_chunk=0` does not render as a transition — there is no earlier chunk to change from — so its prompt simply drives the first chunk, the same as if it were the opening shot (overriding any shot set via `set_shot`). Emits `shot_scheduled` and `state` on success. A refusal fails the call with a code and is also broadcast as `command_error`: `empty_prompt` when the prompt is empty, `invalid_chunk` when `at_session_chunk` is negative, `run_finished` when a previous run has finished (call `reset` first)."
+      }
+    },
+    "/events/set_seed": {
+      "post": {
+        "operationId": "set_seed",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "seed": {
+                    "default": 42.0,
+                    "description": "Random seed for noise sampling. Read once when `start` fires; later changes only take effect after `reset` followed by a new `start`.",
+                    "minimum": 0.0,
+                    "type": "integer",
+                    "x-reactor-moderate": false
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Command accepted"
+          }
+        },
+        "summary": "Random seed for noise sampling. Read once when `start` fires; later changes only take effect after `reset` followed by a new `start`."
+      }
+    },
+    "/events/set_shot": {
+      "post": {
+        "operationId": "set_shot",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "prompt": {
+                    "default": "",
+                    "description": "What the shot should show, in natural language. Before `start` this is the opening prompt generation begins from; after `start` it drives a soft shot change at the next chunk boundary.",
+                    "type": "string",
+                    "x-reactor-moderate": true
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShotSet"
+                }
+              }
+            },
+            "description": "ShotSet"
+          }
+        },
+        "summary": "Set the shot prompt. Before `start`, this seeds the opening shot the video begins from. After `start`, it triggers a *soft* shot change: at the next chunk boundary the video transitions to the new prompt while keeping the model's memory of what came before, so motion, identity, and the world carry across the cut. Use it to change framing, action, or subject within the same continuous scene. For a clean break to an unrelated scene — memory wiped, a brief transition pause — use `scene_cut` instead. Emits `shot_set` and `state` on success. A refusal fails the call with a code and is also broadcast as `command_error`: `empty_prompt` when the prompt is empty, `run_finished` when a previous run has finished (call `reset` first)."
+      }
+    },
+    "/events/start": {
+      "post": {
+        "operationId": "start",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Command accepted"
+          }
+        },
+        "summary": "Begin generating video on `main_video` from the opening shot. Requires an opening shot set via `set_shot`, and zeros the chunk counters for the new run. Emits `state` on success. A refusal fails the call with a code and is also broadcast as `command_error`: `no_prompt` when no shot has been set, `run_finished` when a previous run has finished (call `reset` first)."
+      }
+    }
+  },
+  "webhooks": {
+    "chunk_complete": {
+      "post": {
+        "operationId": "chunk_complete",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChunkComplete"
+              }
+            }
+          },
+          "required": true
+        },
+        "summary": "Emitted once per completed chunk of `main_video`."
+      }
+    },
+    "command_error": {
+      "post": {
+        "operationId": "command_error",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommandError"
+              }
+            }
+          },
+          "required": true
+        },
+        "summary": "Emitted when a command is rejected because preconditions are not met.\n\nThe rejected command's own call fails too, with a stable code its\ndescription names; this broadcast stays until the next major release."
+      }
+    },
+    "generation_complete": {
+      "post": {
+        "operationId": "generation_complete",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerationComplete"
+              }
+            }
+          },
+          "required": true
+        },
+        "summary": "Emitted when every chunk of a run has streamed. The\nsession returns to idle (`started = false`) and is locked: `start`,\n`set_shot`, `scene_cut`, `schedule_scene_cut`, and `schedule_shot` all\nreject with `command_error` until the client calls `reset`. This\nenforces a clean slate between runs — the prompt and any scheduled\ncuts or shots from the completed run cannot leak into the next."
+      }
+    },
+    "generation_paused": {
+      "post": {
+        "operationId": "generation_paused",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerationPaused"
+              }
+            }
+          },
+          "required": true
+        },
+        "summary": "Emitted in response to `pause`, once the current chunk finishes."
+      }
+    },
+    "generation_reset": {
+      "post": {
+        "operationId": "generation_reset",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerationReset"
+              }
+            }
+          },
+          "required": true
+        },
+        "summary": "Emitted after `reset` clears session state."
+      }
+    },
+    "generation_resumed": {
+      "post": {
+        "operationId": "generation_resumed",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerationResumed"
+              }
+            }
+          },
+          "required": true
+        },
+        "summary": "Emitted in response to `resume` when leaving the paused state."
+      }
+    },
+    "generation_started": {
+      "post": {
+        "operationId": "generation_started",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerationStarted"
+              }
+            }
+          },
+          "required": true
+        },
+        "summary": "Emitted once when `start` succeeds and frames begin streaming."
+      }
+    },
+    "scene_cut": {
+      "post": {
+        "operationId": "scene_cut",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SceneCut"
+              }
+            }
+          },
+          "required": true
+        },
+        "summary": "Emitted when a hard `scene_cut` fires (immediate or scheduled). Marks\nthe clean break to a new scene: `at_session_chunk` is the session-wide\nchunk count at which the new scene took effect. The per-scene chunk\ncounter (`current_chunk`) restarts at 0 while the session-wide\n`session_chunk` keeps counting."
+      }
+    },
+    "scene_cut_scheduled": {
+      "post": {
+        "operationId": "scene_cut_scheduled",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SceneCutScheduled"
+              }
+            }
+          },
+          "required": true
+        },
+        "summary": "Emitted when `schedule_scene_cut` is accepted. Confirms a future\nhard cut has been queued — the cut itself fires later when the session\nreaches `at_session_chunk` and is reported by `scene_cut`."
+      }
+    },
+    "shot_scheduled": {
+      "post": {
+        "operationId": "shot_scheduled",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShotScheduled"
+              }
+            }
+          },
+          "required": true
+        },
+        "summary": "Emitted when `schedule_shot` is accepted. Confirms a future soft\nshot change has been queued — the transition itself fires later when\nthe session reaches `at_session_chunk` and is reported by that chunk's\nnormal `chunk_complete` and `state` messages."
+      }
+    },
+    "shot_set": {
+      "post": {
+        "operationId": "shot_set",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShotSet"
+              }
+            }
+          },
+          "required": true
+        },
+        "summary": "Emitted when `set_shot` is accepted. Before `start` it confirms the\nopening shot has been seeded; after `start` it confirms a soft shot\nchange has been queued for the next chunk boundary."
+      }
+    },
+    "state": {
+      "post": {
+        "operationId": "state",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/State"
+              }
+            }
+          },
+          "required": true
+        },
+        "summary": "Emitted on connect, after every state-mutating event, and after each\ncompleted chunk. Snapshot of the session's observable state — clients\ndrive UI from this single source of truth without reconstructing state\nfrom the event stream."
+      }
+    }
+  },
+  "x-reactor": {
+    "tracks": [
+      {
+        "direction": "out",
+        "kind": "video",
+        "name": "main_video"
+      }
+    ]
+  }
+}
