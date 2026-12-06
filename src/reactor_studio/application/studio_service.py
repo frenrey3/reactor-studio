@@ -21,6 +21,7 @@ from reactor_studio.config import (
     MAX_PROMPT_CHARS,
     MAX_VISION_REFERENCES,
     MODEL_BY_ID,
+    REACTOR_CONCURRENT_SESSION_LIMIT,
     RESOLUTION_LABELS,
     RuntimeSettings,
     STUDIO_MODELS,
@@ -40,7 +41,19 @@ from reactor_studio.domain.models import (
 from reactor_studio.domain.presets import CINEMATOGRAPHY_PRESETS, TASK_OPTIONS
 from reactor_studio.domain.script_parser import parse_script_document
 from reactor_studio.infrastructure.meta_client import MetaAPIError, MetaClient
-from reactor_studio.infrastructure.reactor_client import PricingCache, ReactorClientError
+from reactor_studio.infrastructure.headless_shooter import (
+    BatchShootError,
+    HeadlessShooter,
+)
+from reactor_studio.infrastructure.reactor_client import (
+    AsyncLoop,
+    BudgetExceededError,
+    CostMeter,
+    PricingCache,
+    ReactorClientError,
+    list_active_sessions,
+    terminate_session,
+)
 from reactor_studio.infrastructure.reference_store import ReferenceStore
 from reactor_studio.infrastructure.storage import ProjectRepository
 
@@ -73,6 +86,8 @@ class StudioService:
         self.events = EventBus()
         self.pricing = pricing or PricingCache(fallback=self._fallback_rates())
         self._lock = threading.RLock()
+        self._batch_loop: AsyncLoop | None = None
+        self._active_capture_ids: set[str] = set()
 
         if meta_client is None and auto_read_env:
             meta_key = self.settings.read_meta_api_key()
@@ -91,6 +106,15 @@ class StudioService:
         )
 
         self._state = self.repository.load()
+        recovered_takes = 0
+        for take in self._state.get("takes", []):
+            if take.get("status") == TAKE_CAPTURING:
+                take["status"] = TAKE_FAILED
+                take["error"] = "Captura interrumpida al cerrar el estudio."
+                take["finished_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+                recovered_takes += 1
+        if recovered_takes:
+            self._persist_locked()
         self.events.emit_telemetry(
             "INFO",
             "BOOT",
@@ -578,6 +602,8 @@ class StudioService:
         take_id = str(take["id"])
         destination = self.settings.outputs_dir / f"reactor_{take_id.replace('-', '')[:16]}.mp4"
         take["status"] = TAKE_CAPTURING
+        with self._lock:
+            self._active_capture_ids.add(take_id)
         self._persist_take(take)
 
         self.events.emit_telemetry(
@@ -585,13 +611,11 @@ class StudioService:
         )
         try:
             path = self.sessions.capture_clip(duration, destination)
-        except (SessionManagerError, ReactorClientError) as error:
-            take["status"] = TAKE_FAILED
-            take["error"] = str(error)
-            take["finished_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
-            self._persist_take(take)
-            self.events.emit_telemetry("ERROR", "TOMA", f"Captura fallida: {error}")
-            raise StudioError(str(error), status_code=502, code="capture_failed") from error
+        except Exception as error:  # noqa: BLE001 - toda falla debe cerrar el estado capturing
+            raise self._capture_failure(take, error) from error
+        finally:
+            with self._lock:
+                self._active_capture_ids.discard(take_id)
 
         snapshot = self.sessions.snapshot()
         cost = snapshot.get("cost", {})
@@ -622,16 +646,19 @@ class StudioService:
             self._state["takes"].append(take)
             self._persist_locked()
 
-        destination = self.settings.outputs_dir / f"reactor_{take['id'].replace('-', '')[:16]}.mp4"
+        take_id = str(take["id"])
+        destination = self.settings.outputs_dir / f"reactor_{take_id.replace('-', '')[:16]}.mp4"
         take["status"] = TAKE_CAPTURING
+        with self._lock:
+            self._active_capture_ids.add(take_id)
         self._persist_take(take)
         try:
             path = self.sessions.capture_full(destination)
-        except (SessionManagerError, ReactorClientError) as error:
-            take["status"] = TAKE_FAILED
-            take["error"] = str(error)
-            self._persist_take(take)
-            raise StudioError(str(error), status_code=502, code="capture_failed") from error
+        except Exception as error:  # noqa: BLE001 - toda falla debe cerrar el estado capturing
+            raise self._capture_failure(take, error) from error
+        finally:
+            with self._lock:
+                self._active_capture_ids.discard(take_id)
 
         take["status"] = TAKE_COMPLETED
         take["output_path"] = str(path)
@@ -639,6 +666,34 @@ class StudioService:
         self._persist_take(take)
         self.events.emit_telemetry("OK", "TOMA", f"Sesión completa materializada: {Path(path).name}.")
         return copy.deepcopy(self._decorate_take(take))
+
+    def _capture_failure(self, take: dict[str, Any], error: Exception) -> StudioError:
+        if isinstance(error, TimeoutError):
+            message = (
+                "Reactor tardó demasiado en preparar el video. «Capturar escena» solo guarda video ya generado; "
+                "termina primero «Rodar secuencia» y revisa la telemetría antes de volver a intentarlo."
+            )
+            status_code = 504
+            code = "capture_timeout"
+        elif isinstance(error, SessionManagerError):
+            message = error.message
+            status_code = error.status_code
+            code = error.code
+        elif isinstance(error, ReactorClientError):
+            message = str(error)
+            status_code = 502
+            code = "capture_failed"
+        else:
+            message = f"Fallo inesperado al guardar el video ({type(error).__name__}); revisa la telemetría."
+            status_code = 500
+            code = "capture_failed"
+
+        take["status"] = TAKE_FAILED
+        take["error"] = message
+        take["finished_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        self._persist_take(take)
+        self.events.emit_telemetry("ERROR", "TOMA", f"Captura fallida: {error}")
+        return StudioError(message, status_code=status_code, code=code)
 
     def _persist_take(self, take: dict[str, Any]) -> None:
         with self._lock:
@@ -668,7 +723,7 @@ class StudioService:
         """Delete a captured MP4, preserving the take in the project history."""
         with self._lock:
             take = self._find_take(take_id)
-            if take.get("status") == TAKE_CAPTURING:
+            if take_id in self._active_capture_ids:
                 raise StudioError("No se puede eliminar el vídeo mientras se captura.", 409, "take_active")
             video_path = self._valid_output_path(take.get("output_path"))
             if video_path is None:
@@ -705,14 +760,37 @@ class StudioService:
             return {"take": self._decorate_take(take), "deleted_video": video_path.name}
 
     def delete_take(self, take_id: str) -> dict[str, Any]:
+        """Delete a take record and remove its local MP4 file (if present)."""
         with self._lock:
             take = self._find_take(take_id)
-            if take.get("status") == TAKE_CAPTURING:
-                raise StudioError("No se puede eliminar una toma en captura.", 409, "take_active")
+            if take_id in self._active_capture_ids:
+                raise StudioError("No se puede eliminar una toma en captura activa.", 409, "take_active")
+            video_path = self._valid_output_path(take.get("output_path"))
+            deleted_video: str | None = None
+            if video_path is not None:
+                try:
+                    video_path.unlink()
+                    deleted_video = video_path.name
+                except OSError as error:
+                    raise StudioError(
+                        f"No se pudo eliminar el archivo MP4: {error}", 500, "video_delete_failed"
+                    ) from error
+            part_path = self.settings.outputs_dir / f"reactor_{take_id.replace('-', '')[:16]}.mp4.part"
+            if part_path.is_file():
+                try:
+                    part_path.unlink()
+                except OSError:
+                    pass
             self._state["takes"] = [item for item in self._state["takes"] if item.get("id") != take_id]
             self._persist_locked()
+            self.events.emit_telemetry(
+                "INFO",
+                "MEDIA",
+                f"Toma eliminada: «{take.get('scene_title', 'Escena')}»"
+                + (f" ({deleted_video})" if deleted_video else ""),
+            )
             self._broadcast_state_locked()
-            return {"deleted_id": take_id}
+            return {"deleted_id": take_id, "deleted_video": deleted_video}
 
     def resolve_take_video_path(self, take_id: str) -> Path:
         """Strictly validate and return a captured MP4 path constrained to outputs/."""
@@ -741,9 +819,9 @@ class StudioService:
 
     # ── Sesión Reactor ────────────────────────────────────────────────────
 
-    def session_token(self, model: str) -> dict[str, Any]:
+    def session_token(self, model: str, session_id: str | None = None) -> dict[str, Any]:
         try:
-            return self.sessions.browser_token(model)
+            return self.sessions.browser_token(model, session_id)
         except SessionManagerError as error:
             raise StudioError(error.message, error.status_code, error.code) from error
 
@@ -771,6 +849,214 @@ class StudioService:
 
     def session_snapshot(self) -> dict[str, Any]:
         return self.sessions.snapshot(include_stats=self.sessions.attached)
+
+    # ── Rodaje por lotes sin monitor ──────────────────────────────────────
+
+    def shoot_batch(
+        self,
+        model: str,
+        scene_ids: list[str] | None = None,
+        *,
+        confirmed: bool = False,
+    ) -> dict[str, Any]:
+        """Shoot a whole plan on one ephemeral session, with no browser attached.
+
+        El monitor en vivo factura cada segundo que la sesión existe, incluido el
+        tiempo que el operador pasa pensando delante de él. Aquí la sesión la crea
+        el backend, vive solo lo que dura la generación más la descarga de cada
+        toma y se cierra en el mismo instante en que termina.
+        """
+        if not confirmed:
+            raise StudioError(
+                "Confirma el rodaje por lotes: abre una sesión facturable de Reactor.",
+                400,
+                "confirmation_required",
+            )
+        try:
+            key = self.sessions.require_key()
+            self._assert_concurrent_capacity(key)
+            plan = self.build_shoot_plan(model, scene_ids)
+            token = self.sessions.browser_token(model)
+        except SessionManagerError as error:
+            raise StudioError(error.message, error.status_code, error.code) from error
+
+        meter = CostMeter(
+            self.pricing.usd_per_sec(model), ceiling_usd=self.settings.session_budget_ceiling_usd
+        )
+        registered: dict[str, dict[str, Any]] = {}
+
+        def destination_for(entry: dict[str, Any], seconds: float) -> Path:
+            with self._lock:
+                scene = self._find_scene(str(entry.get("scene_id") or ""))
+                take = new_take(scene, session_id=None, metadata=scene["id"])
+                take["status"] = TAKE_CAPTURING
+                take["duration"] = float(seconds)
+                self._active_capture_ids.add(str(take["id"]))
+                self._state["takes"].append(take)
+                registered[scene["id"]] = take
+                self._persist_locked()
+                self._broadcast_state_locked()
+            return self.settings.outputs_dir / f"reactor_{take['id'].replace('-', '')[:16]}.mp4"
+
+        def reference_loader(reference_id: str) -> tuple[str, str, bytes]:
+            with self._lock:
+                record = next(
+                    (item for item in self._state.get("references", []) if item.get("id") == reference_id),
+                    None,
+                )
+            if record is None:
+                raise BatchShootError(f"La referencia {reference_id} no existe en la bóveda.")
+            return (
+                str(record.get("filename") or reference_id),
+                str(record.get("mime") or "application/octet-stream"),
+                self.references.load_bytes(record),
+            )
+
+        if self._batch_loop is None:
+            self._batch_loop = AsyncLoop(name="reactor-batch")
+        shooter = HeadlessShooter(
+            self._batch_loop,
+            model=model,
+            jwt=token["jwt"],
+            meter=meter,
+            reference_loader=reference_loader,
+            on_progress=lambda line: self.events.emit_telemetry("INFO", "LOTES", line),
+        )
+        estimate = plan.get("estimated_usd")
+        self.events.emit_telemetry(
+            "OK",
+            "LOTES",
+            f"Rodaje por lotes de {plan['scene_count']} escena(s) · {plan['total_video_seconds']}s de vídeo · "
+            + (f"~${estimate:.4f}" if estimate is not None else "coste desconocido")
+            + f" · techo ${self.settings.session_budget_ceiling_usd:.2f}.",
+        )
+        try:
+            result = shooter.shoot(plan, destination_for)
+        except BudgetExceededError as error:
+            self._fail_batch_takes(registered, str(error))
+            raise StudioError(str(error), status_code=409, code="budget_exceeded") from error
+        except (BatchShootError, ReactorClientError) as error:
+            message = str(error)
+            if "RATE_LIMITED" in message:
+                message = (
+                    f"{message} Sesiones abiertas en tu cuenta ahora mismo: "
+                    f"{self._summarize_sessions(self._active_sessions(key))}."
+                )
+            self._fail_batch_takes(registered, message)
+            raise StudioError(message, status_code=502, code="batch_shoot_failed") from error
+        finally:
+            with self._lock:
+                for take in registered.values():
+                    self._active_capture_ids.discard(str(take["id"]))
+
+        captured = {take.scene_id: take for take in result.takes}
+        finished = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        with self._lock:
+            for scene_id, take in registered.items():
+                batch_take = captured.get(scene_id)
+                if batch_take is None:
+                    take["status"] = TAKE_FAILED
+                    take["error"] = "La escena no se capturó en el rodaje por lotes."
+                else:
+                    take["status"] = TAKE_COMPLETED
+                    take["output_path"] = str(batch_take.path)
+                    take["clip_id"] = batch_take.clip_id
+                    take["duration"] = batch_take.seconds
+                    take["error"] = None
+                take["finished_at"] = finished
+                take["ready_seconds"] = round(result.ready_seconds, 2)
+                take["usd_spent"] = result.spent_usd
+                self._persist_take(take)
+            self._broadcast_state_locked()
+
+        for warning in result.warnings:
+            self.events.emit_telemetry("WARN", "LOTES", warning)
+        spent = result.spent_usd
+        self.events.emit_telemetry(
+            "OK",
+            "LOTES",
+            f"Rodaje por lotes completo: {len(result.takes)} toma(s) · READY {result.ready_seconds:.1f}s"
+            + (f" · ~${spent:.4f}" if spent is not None else "")
+            + ". Sesión cerrada.",
+        )
+        return {
+            "session_id": result.session_id,
+            "takes": [
+                copy.deepcopy(self._decorate_take(registered[take.scene_id])) for take in result.takes
+            ],
+            "ready_seconds": round(result.ready_seconds, 2),
+            "spent_usd": spent,
+            "warnings": list(result.warnings),
+        }
+
+    def _require_reactor_key(self) -> str:
+        try:
+            return self.sessions.require_key()
+        except SessionManagerError as error:
+            raise StudioError(error.message, error.status_code, error.code) from error
+
+    def _active_sessions(self, key: str) -> list[dict[str, Any]]:
+        try:
+            return list_active_sessions(key)
+        except ReactorClientError as error:
+            raise StudioError(str(error), status_code=502, code="reactor_sessions_failed") from error
+
+    def _assert_concurrent_capacity(self, key: str) -> None:
+        sessions = self._active_sessions(key)
+        if len(sessions) >= REACTOR_CONCURRENT_SESSION_LIMIT:
+            raise StudioError(
+                f"Tu cuenta tiene {len(sessions)} sesiones activas y alcanzó el límite concurrente "
+                f"de {REACTOR_CONCURRENT_SESSION_LIMIT}: {self._summarize_sessions(sessions)}.",
+                status_code=429,
+                code="concurrent_session_limit",
+            )
+
+    @staticmethod
+    def _summarize_sessions(sessions: list[dict[str, Any]]) -> str:
+        return "; ".join(
+            f"{str(item.get('session_id') or 'sin ID')[:8]} · "
+            f"{str(item.get('model') or 'modelo desconocido')} · "
+            f"{str(item.get('state') or 'estado desconocido')}"
+            for item in sessions
+        ) or "ninguna"
+
+    def reactor_live_sessions(self) -> dict[str, Any]:
+        """List the account's open Reactor sessions: the ones eating the concurrent quota."""
+        key = self._require_reactor_key()
+        try:
+            sessions = self._active_sessions(key)
+        finally:
+            del key
+        return {"sessions": sessions}
+
+    def terminate_reactor_session(self, session_id: str, model: str) -> dict[str, Any]:
+        """End an open session of the account so its concurrent slot is freed."""
+        key = self._require_reactor_key()
+        clean_session = str(session_id or "").strip()
+        clean_model = str(model or "").strip()
+        if not clean_session or "/" not in clean_model:
+            raise StudioError("Sesión o modelo de Reactor no válidos.", 422, "invalid_session")
+        try:
+            terminate_session(key, clean_model, clean_session)
+        except ReactorClientError as error:
+            raise StudioError(str(error), status_code=502, code="terminate_failed") from error
+        finally:
+            del key
+        self.events.emit_telemetry(
+            "WARN", "SESIÓN", f"Sesión {clean_session[:8]} terminada desde el estudio."
+        )
+        return {"terminated": clean_session}
+
+    def _fail_batch_takes(self, registered: dict[str, dict[str, Any]], message: str) -> None:
+        finished = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        with self._lock:
+            for take in registered.values():
+                if take["status"] == TAKE_CAPTURING:
+                    take["status"] = TAKE_FAILED
+                    take["error"] = message
+                    take["finished_at"] = finished
+                    self._persist_take(take)
+            self._broadcast_state_locked()
 
     # ── Asistente creativo Meta ───────────────────────────────────────────
 
@@ -806,7 +1092,12 @@ class StudioService:
                 self._broadcast_state_locked()
             bible_snapshot = self._state.get("character_bible", "")
             ref_records = [self._find_reference(rid) for rid in selected]
-            model_label = str(MODEL_BY_ID.get(scene["model"], {}).get("label", scene["model"]))
+            model_spec = MODEL_BY_ID.get(scene["model"], {})
+            model_label = str(model_spec.get("label", scene["model"]))
+            supports_references = bool(model_spec.get("supports_references", False))
+            supports_audio = bool(model_spec.get("supports_audio", False))
+            aspect = self._aspect_for(scene)
+            duration = float(scene.get("duration") or 0.0) or None
 
         reference_images: list[dict[str, str]] = []
         for record in ref_records:
@@ -832,6 +1123,10 @@ class StudioService:
                 question=question or "",
                 reference_images=reference_images,
                 model_label=model_label,
+                supports_references=supports_references,
+                aspect=aspect,
+                supports_audio=supports_audio,
+                duration=duration,
             )
         except DomainValidationError as error:
             raise StudioError(str(error), status_code=422) from error

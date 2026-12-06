@@ -1,8 +1,9 @@
-/** Línea de tiempo NLE: bloques proporcionales, reordenación por arrastre y timecode. */
+/** Línea de tiempo NLE: bloques proporcionales, clic para reproducir toma, secuencia y reordenación. */
 
 import { useMemo, useState } from "react";
 import type { Scene, Take } from "../types";
 import { api } from "../api";
+import { CollapseButton, useCollapsed } from "./collapse";
 import { useStudio } from "../store";
 
 interface Props {
@@ -10,6 +11,10 @@ interface Props {
   takes: Take[];
   selectedId: string | null;
   onSelect: (id: string) => void;
+  onPlayTake?: (takeId: string) => void;
+  sequencePlaying?: boolean;
+  playableSequenceCount?: number;
+  onToggleSequence?: () => void;
 }
 
 const FPS = 24;
@@ -26,8 +31,18 @@ export function toTimecode(totalSeconds: number, fps: number = FPS): string {
   return `${pad(hours)}:${pad(minutes)}:${pad(seconds)}:${pad(frames)}`;
 }
 
-export function Timeline({ scenes, takes, selectedId, onSelect }: Props) {
+export function Timeline({
+  scenes,
+  takes,
+  selectedId,
+  onSelect,
+  onPlayTake,
+  sequencePlaying = false,
+  playableSequenceCount = 0,
+  onToggleSequence,
+}: Props) {
   const { run, refresh } = useStudio();
+  const [collapsed, toggleCollapsed] = useCollapsed();
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
 
@@ -60,13 +75,29 @@ export function Timeline({ scenes, takes, selectedId, onSelect }: Props) {
   };
 
   return (
-    <section className="panel" style={{ flex: "0 0 auto" }}>
+    <section className={`panel${collapsed ? " panel--collapsed" : ""}`} style={{ flex: "0 0 auto" }}>
       <div className="panel__head">
         <span className="panel__title">Línea de tiempo</span>
         <span className="badge mono">{scenes.length} bloque(s)</span>
+        {onToggleSequence ? (
+          <button
+            className={`btn btn--sm ${sequencePlaying ? "btn--live" : "btn--primary"}`}
+            type="button"
+            disabled={playableSequenceCount === 0 && !sequencePlaying}
+            title={
+              playableSequenceCount > 0
+                ? `Reproducir en orden las ${playableSequenceCount} escena(s) con toma MP4`
+                : "Todavía no hay escenas con toma MP4 para reproducir en secuencia"
+            }
+            onClick={onToggleSequence}
+          >
+            {sequencePlaying ? "■ Detener secuencia" : `▶ Secuencia (${playableSequenceCount})`}
+          </button>
+        ) : null}
         <span className="spacer" />
         <span className="timeline__timecode">{toTimecode(totalSeconds)}</span>
         <span className="counter mono">@ {FPS} fps</span>
+        <CollapseButton collapsed={collapsed} onToggle={toggleCollapsed} />
       </div>
       <div className="timeline">
         <div className="timeline__ruler">
@@ -76,14 +107,15 @@ export function Timeline({ scenes, takes, selectedId, onSelect }: Props) {
         </div>
         <div className="timeline__track">
           {scenes.map((scene, index) => {
-            const width = Math.max(46, Number(scene.duration || 0) * PIXELS_PER_SECOND);
+            const width = Math.max(96, Number(scene.duration || 0) * PIXELS_PER_SECOND);
             const sceneTakes = takesByScene.get(scene.id) ?? [];
-            const completed = sceneTakes.filter((take) => take.status === "completed").length;
+            const playable = sceneTakes.filter((take) => take.has_video && take.status === "completed");
+            const latestPlayable = playable[playable.length - 1] ?? null;
             const classes = [
               "timeline__block",
               scene.id === selectedId ? "timeline__block--active" : "",
               draggingId === scene.id ? "timeline__block--dragging" : "",
-              completed > 0 ? "timeline__block--has-take" : "",
+              playable.length > 0 ? "timeline__block--has-take" : "",
             ]
               .filter(Boolean)
               .join(" ");
@@ -108,27 +140,34 @@ export function Timeline({ scenes, takes, selectedId, onSelect }: Props) {
                   setDraggingId(null);
                   setOverId(null);
                 }}
-                onClick={() => onSelect(scene.id)}
+                onClick={() => {
+                  onSelect(scene.id);
+                  if (latestPlayable) onPlayTake?.(latestPlayable.id);
+                }}
                 role="button"
                 tabIndex={0}
                 onKeyDown={(event) => {
-                  if (event.key === "Enter") onSelect(scene.id);
+                  if (event.key === "Enter") {
+                    onSelect(scene.id);
+                    if (latestPlayable) onPlayTake?.(latestPlayable.id);
+                  }
                 }}
                 title={
                   overId === scene.id && draggingId && draggingId !== scene.id
                     ? "Soltar para reordenar"
-                    : `${scene.title} · ${scene.duration}s`
+                    : latestPlayable
+                      ? `${scene.title} · clic para reproducir su toma MP4`
+                      : `${scene.title} · ${scene.duration}s (sin toma MP4)`
                 }
               >
                 <div className="timeline__block-title">
                   {String(index + 1).padStart(2, "0")} · {scene.title}
                 </div>
                 <div className="timeline__block-meta">
-                  {Number(scene.duration).toFixed(scene.duration % 1 === 0 ? 0 : 3)}s ·{" "}
-                  {scene.model.split("/")[1]}
+                  {Number(scene.duration).toFixed(scene.duration % 1 === 0 ? 0 : 3)}s · {scene.model.split("/")[1]}
                 </div>
-                <div className="timeline__block-meta">
-                  {completed > 0 ? `${completed} toma(s) ✓` : scene.cut === "hard" ? "corte duro" : ""}
+                <div className="timeline__block-meta" style={playable.length > 0 ? { color: "var(--emerald)" } : undefined}>
+                  {playable.length > 0 ? `▶ ${playable.length} toma(s)` : "sin toma"}
                 </div>
               </div>
             );

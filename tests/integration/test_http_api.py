@@ -14,11 +14,12 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import Any
+from unittest.mock import patch
 
 from reactor_studio.application.events import EventBus
 from reactor_studio.application.session_manager import SessionManager
 from reactor_studio.application.studio_service import StudioService
-from reactor_studio.config import RuntimeSettings
+from reactor_studio.config import REACTOR_CONCURRENT_SESSION_LIMIT, RuntimeSettings
 from reactor_studio.infrastructure.reactor_client import PricingCache, ReactorClientError
 from reactor_studio.presentation.http_server import create_studio_server
 
@@ -162,7 +163,7 @@ class SceneApiTest(unittest.TestCase):
             scene_id = payload["scene"]["id"]
 
             status, payload, _raw = harness.request(
-                "PATCH", f"/api/scenes/{scene_id}", {"prompt": "Un faro al atardecer", "duration": 20}
+                "PATCH", f"/api/scenes/{scene_id}", {"prompt": "Un faro al atardecer", "duration": 10.125}
             )
             self.assertEqual(status, 200)
             self.assertEqual(payload["scene"]["prompt"], "Un faro al atardecer")
@@ -221,11 +222,13 @@ class ShootPlanTest(unittest.TestCase):
         with ServerHarness() as harness:
             _status, payload, _raw = harness.request("GET", "/api/state")
             first = payload["scenes"][0]["id"]
-            harness.request("PATCH", f"/api/scenes/{first}", {"prompt": "Un faro", "duration": 10})
+            harness.request("PATCH", f"/api/scenes/{first}", {"model": LONGLIVE, "prompt": "Un faro", "duration": 10})
             harness.request("POST", "/api/scenes", {"title": "B"})
             _status, payload, _raw = harness.request("GET", "/api/state")
             second = payload["scenes"][1]["id"]
-            harness.request("PATCH", f"/api/scenes/{second}", {"prompt": "Olas", "duration": 10, "cut": "hard"})
+            harness.request(
+                "PATCH", f"/api/scenes/{second}", {"model": LONGLIVE, "prompt": "Olas", "duration": 10, "cut": "hard"}
+            )
 
             status, plan, _raw = harness.request("POST", "/api/shoot-plan", {"model": LONGLIVE})
             self.assertEqual(status, 200)
@@ -269,9 +272,42 @@ class ShootPlanTest(unittest.TestCase):
 
     def test_empty_prompt_is_rejected(self) -> None:
         with ServerHarness() as harness:
-            status, payload, _raw = harness.request("POST", "/api/shoot-plan", {"model": LONGLIVE})
+            status, payload, _raw = harness.request("POST", "/api/shoot-plan", {"model": OMNI})
             self.assertEqual(status, 422)
             self.assertEqual(payload["code"], "empty_prompt")
+
+    def test_delete_take_removes_record_and_mp4(self) -> None:
+        with ServerHarness() as harness:
+            _status, state, _raw = harness.request("GET", "/api/state")
+            scene = state["scenes"][0]
+            mp4 = harness.settings.outputs_dir / "reactor_deadbeef.mp4"
+            mp4.write_bytes(b"\x00\x00\x00\x18ftypmp42")
+            harness.service._state["takes"].append(
+                {
+                    "id": "deadbeef-1234",
+                    "scene_id": scene["id"],
+                    "scene_title": scene["title"],
+                    "model": OMNI,
+                    "duration": 8.0,
+                    "resolution": "1344x768",
+                    "status": "completed",
+                    "output_path": str(mp4),
+                }
+            )
+            harness.service._persist_locked()
+
+            req = urllib.request.Request(f"{harness.base}/api/takes/deadbeef-1234/video?download=1")
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                self.assertEqual(resp.status, 200)
+                self.assertIn("attachment", resp.headers.get("Content-Disposition", ""))
+                self.assertTrue(resp.read().startswith(b"\x00\x00\x00\x18ftyp"))
+
+            status, payload, _raw = harness.request("DELETE", "/api/takes/deadbeef-1234")
+            self.assertEqual(status, 200)
+            self.assertEqual(payload["deleted_id"], "deadbeef-1234")
+            self.assertFalse(mp4.exists())
+            _status, state, _raw = harness.request("GET", "/api/state")
+            self.assertEqual(state["takes"], [])
 
 
 class ReferenceAndScriptTest(unittest.TestCase):
@@ -348,9 +384,110 @@ class CostGuardTest(unittest.TestCase):
             self.assertEqual(status, 409)
             self.assertEqual(payload["code"], "not_attached")
 
+    def test_capture_timeout_marks_take_failed_instead_of_leaving_it_capturing(self) -> None:
+        with ServerHarness() as harness:
+            _status, state, _raw = harness.request("GET", "/api/state")
+            scene = state["scenes"][0]
+            sessions = harness.service.sessions
+            sessions._recorder = object()
+            sessions._session_id = "sesion-timeout"
+            sessions._model = scene["model"]
+
+            with patch.object(sessions, "capture_clip", side_effect=TimeoutError):
+                status, payload, _raw = harness.request(
+                    "POST", "/api/takes", {"scene_id": scene["id"], "confirmed": True}
+                )
+
+            self.assertEqual(status, 504)
+            self.assertEqual(payload["code"], "capture_timeout")
+            _status, state, _raw = harness.request("GET", "/api/state")
+            self.assertEqual(state["takes"][0]["status"], "failed")
+            self.assertTrue(state["takes"][0]["error"])
+
     def test_session_token_requires_a_key(self) -> None:
         with ServerHarness() as harness:
             status, payload, _raw = harness.request("POST", "/api/session/token", {"model": LONGLIVE})
+            self.assertEqual(status, 503)
+            self.assertEqual(payload["code"], "missing_api_key")
+
+    def test_session_token_with_session_id_mints_a_bound_token(self) -> None:
+        """El navegador necesita un token vinculado para actuar sobre su propia sesión."""
+        with ServerHarness() as harness:
+            sessions = harness.service.sessions
+            creating: list[tuple[Any, ...]] = []
+            bound: list[tuple[Any, ...]] = []
+
+            def token_minter(api_key: str, models: list[str], **kwargs: Any) -> dict[str, Any]:
+                creating.append((api_key, models, kwargs))
+                return {"jwt": "jwt-creador", "expires_at": 1}
+
+            def bound_minter(api_key: str, model: str, session_id: str, **kwargs: Any) -> dict[str, Any]:
+                bound.append((api_key, model, session_id, kwargs))
+                return {"jwt": "jwt-vinculado", "expires_at": 1}
+
+            sessions._key_provider = lambda: "rk_clave_de_prueba"
+            sessions._token_minter = token_minter
+            sessions._bound_minter = bound_minter
+
+            status, payload, _raw = harness.request(
+                "POST", "/api/session/token", {"model": OMNI, "session_id": "sesion-abc"}
+            )
+            self.assertEqual(status, 200)
+            self.assertEqual(payload["jwt"], "jwt-vinculado")
+            self.assertEqual(payload["session_id"], "sesion-abc")
+            self.assertEqual(bound[0][:3], ("rk_clave_de_prueba", OMNI, "sesion-abc"))
+            self.assertEqual(creating, [])
+
+            status, payload, _raw = harness.request("POST", "/api/session/token", {"model": OMNI})
+            self.assertEqual(status, 200)
+            self.assertEqual(payload["jwt"], "jwt-creador")
+            self.assertNotIn("session_id", payload)
+            self.assertEqual(len(creating), 1)
+
+    def test_batch_shoot_requires_confirmation(self) -> None:
+        with ServerHarness() as harness:
+            status, payload, _raw = harness.request("POST", "/api/shoot-batch", {"model": LONGLIVE})
+            self.assertEqual(status, 400)
+            self.assertEqual(payload["code"], "confirmation_required")
+
+    def test_batch_shoot_without_key_is_503(self) -> None:
+        with ServerHarness() as harness:
+            status, payload, _raw = harness.request(
+                "POST", "/api/shoot-batch", {"model": LONGLIVE, "confirmed": True}
+            )
+            self.assertEqual(status, 503)
+            self.assertEqual(payload["code"], "missing_api_key")
+
+    def test_batch_shoot_reports_full_concurrent_capacity(self) -> None:
+        with ServerHarness() as harness:
+            harness.service.sessions._key_provider = lambda: "rk_test_key"
+            active_sessions = [
+                {"session_id": f"session-{index}", "model": LONGLIVE, "state": "active"}
+                for index in range(REACTOR_CONCURRENT_SESSION_LIMIT)
+            ]
+            with patch(
+                "reactor_studio.application.studio_service.list_active_sessions",
+                return_value=active_sessions,
+            ):
+                status, payload, _raw = harness.request(
+                    "POST", "/api/shoot-batch", {"model": LONGLIVE, "confirmed": True}
+                )
+
+            self.assertEqual(status, 429)
+            self.assertEqual(payload["code"], "concurrent_session_limit")
+            self.assertIn("session-", payload["error"])
+
+    def test_live_sessions_require_a_key(self) -> None:
+        with ServerHarness() as harness:
+            status, payload, _raw = harness.request("GET", "/api/reactor/sessions")
+            self.assertEqual(status, 503)
+            self.assertEqual(payload["code"], "missing_api_key")
+
+    def test_terminating_a_foreign_session_requires_a_key(self) -> None:
+        with ServerHarness() as harness:
+            status, payload, _raw = harness.request(
+                "POST", "/api/reactor/sessions/sesion-1/terminate", {"model": LONGLIVE}
+            )
             self.assertEqual(status, 503)
             self.assertEqual(payload["code"], "missing_api_key")
 

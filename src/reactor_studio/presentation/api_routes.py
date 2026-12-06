@@ -16,6 +16,7 @@ _TAKE_VIDEO_RE = re.compile(r"^/api/takes/([^/]+)/video$")
 _TAKE_ID_RE = re.compile(r"^/api/takes/([^/]+)$")
 _REF_ID_RE = re.compile(r"^/api/references/([^/]+)$")
 _REF_FILE_RE = re.compile(r"^/api/references/([^/]+)/file$")
+_REACTOR_SESSION_KILL_RE = re.compile(r"^/api/reactor/sessions/([^/]+)/terminate$")
 
 
 def match_video_route(path: str) -> str | None:
@@ -65,7 +66,9 @@ def dispatch_api_request(
 
     if method == "POST" and path == "/api/session/token":
         model = str(data.get("model") or DEFAULT_MODEL)
-        return 200, service.session_token(model)
+        raw_session = data.get("session_id")
+        session_id = str(raw_session).strip() if raw_session else None
+        return 200, service.session_token(model, session_id)
 
     if method == "POST" and path == "/api/session/attach":
         return 200, service.session_attach(
@@ -81,11 +84,29 @@ def dispatch_api_request(
     if method == "POST" and path == "/api/session/terminate":
         return 200, service.session_terminate()
 
+    if method == "GET" and path == "/api/reactor/sessions":
+        return 200, service.reactor_live_sessions()
+
+    reactor_kill = _REACTOR_SESSION_KILL_RE.match(path)
+    if method == "POST" and reactor_kill:
+        return 200, service.terminate_reactor_session(
+            reactor_kill.group(1), str(data.get("model") or "")
+        )
+
     # ── Plan de rodaje ──
     if method == "POST" and path == "/api/shoot-plan":
         raw_ids = data.get("scene_ids")
         scene_ids = [str(item) for item in raw_ids] if isinstance(raw_ids, list) else None
         return 200, service.build_shoot_plan(str(data.get("model") or DEFAULT_MODEL), scene_ids)
+
+    if method == "POST" and path == "/api/shoot-batch":
+        raw_ids = data.get("scene_ids")
+        scene_ids = [str(item) for item in raw_ids] if isinstance(raw_ids, list) else None
+        return 200, service.shoot_batch(
+            str(data.get("model") or DEFAULT_MODEL),
+            scene_ids,
+            confirmed=bool(data.get("confirmed", False)),
+        )
 
     # ── Escenas ──
     if method == "POST" and path == "/api/scenes":

@@ -33,6 +33,8 @@ MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 MAX_TOKEN_SECONDS = 21_600
 MAX_SESSION_CAP_SECONDS = 86_400
 MAX_TOKEN_SESSIONS = 500
+CLIP_READY_TIMEOUT_SECONDS = 300.0
+CLIP_CAPTURE_TIMEOUT_SECONDS = 360.0
 
 
 class ReactorClientError(Exception):
@@ -311,6 +313,125 @@ def terminate_session(
         raise ReactorSessionError("No se pudo contactar con Reactor para terminar la sesión.") from None
 
 
+# ── Sesiones vivas de la cuenta ───────────────────────────────────────────
+
+
+def _read_json(
+    opener: Callable[..., Any],
+    request: Any,
+    timeout: int,
+    network_message: str,
+) -> Any:
+    try:
+        with opener(request, timeout=timeout) as response:
+            raw = response.read(MAX_RESPONSE_BYTES + 1)
+    except urllib.error.HTTPError as error:
+        raise ReactorClientError(f"Reactor respondió HTTP {error.code}.") from None
+    except (urllib.error.URLError, TimeoutError, OSError):
+        raise ReactorClientError(network_message) from None
+    if len(raw) > MAX_RESPONSE_BYTES:
+        raise ReactorClientError("La respuesta de Reactor excede el tamaño permitido.")
+    try:
+        return json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise ReactorClientError("Reactor devolvió una respuesta no válida.") from error
+
+
+def fetch_account_id(
+    api_key: str,
+    *,
+    api_url: str = REACTOR_API_URL,
+    urlopen_func: Callable[..., Any] | None = None,
+    timeout: int = 30,
+) -> str:
+    """Read the account id behind an API key via GET /me."""
+    clean_key = str(api_key or "").strip()
+    if not clean_key:
+        raise ReactorAuthError("Falta la clave de API de Reactor.")
+    opener = urlopen_func or urllib.request.urlopen
+    request = urllib.request.Request(
+        f"{api_url.rstrip('/')}/me",
+        headers={"Authorization": f"Bearer {clean_key}", "Accept": "application/json"},
+    )
+    payload = _read_json(opener, request, timeout, "No se pudo consultar tu cuenta de Reactor.")
+    if not isinstance(payload, dict):
+        raise ReactorClientError("Reactor devolvió un /me no válido.")
+    for key in ("account_id", "accountId"):
+        value = payload.get(key)
+        if isinstance(value, str) and value:
+            return value
+    account = payload.get("account")
+    if isinstance(account, dict) and isinstance(account.get("id"), str) and account["id"]:
+        return str(account["id"])
+    if isinstance(payload.get("id"), str) and payload["id"]:
+        return str(payload["id"])
+    raise ReactorClientError("Reactor no devolvió el identificador de cuenta en /me.")
+
+
+def list_active_sessions(
+    api_key: str,
+    *,
+    api_url: str = REACTOR_API_URL,
+    urlopen_func: Callable[..., Any] | None = None,
+    timeout: int = 30,
+    limit: int = 50,
+) -> list[dict[str, Any]]:
+    """List the account's not-yet-closed sessions (Usage API, status=active).
+
+    Son las sesiones que ocupan hueco en el límite de concurrentes: una olvidada
+    en el sandbox o un monitor que se cerró mal dejan RATE_LIMITED todo intento
+    nuevo hasta que alguien las termina.
+    """
+    clean_key = str(api_key or "").strip()
+    if not clean_key:
+        raise ReactorAuthError("Falta la clave de API de Reactor.")
+    account_id = fetch_account_id(
+        clean_key, api_url=api_url, urlopen_func=urlopen_func, timeout=timeout
+    )
+    opener = urlopen_func or urllib.request.urlopen
+    url = (
+        f"{api_url.rstrip('/')}/accounts/{quote(account_id, safe='')}/sessions"
+        f"?status=active&limit={max(1, min(200, int(limit)))}"
+    )
+    request = urllib.request.Request(
+        url, headers={"Authorization": f"Bearer {clean_key}", "Accept": "application/json"}
+    )
+    payload = _read_json(opener, request, timeout, "No se pudieron listar las sesiones de Reactor.")
+    if isinstance(payload, list):
+        raw_items = payload
+    elif isinstance(payload, dict):
+        raw_items = next(
+            (
+                value
+                for value in (payload.get(key) for key in ("sessions", "items", "data"))
+                if isinstance(value, list)
+            ),
+            [],
+        )
+    else:
+        raw_items = []
+
+    sessions: list[dict[str, Any]] = []
+    for item in raw_items:
+        if not isinstance(item, dict):
+            continue
+        session_id = item.get("session_id") or item.get("id")
+        if not isinstance(session_id, str) or not session_id:
+            continue
+        model = item.get("model")
+        model_name = model.get("name") if isinstance(model, dict) else model
+        sessions.append(
+            {
+                "session_id": session_id,
+                "model": str(model_name or ""),
+                "state": str(item.get("state") or ""),
+                "created_at": str(item.get("created_at") or ""),
+                "updated_at": str(item.get("updated_at") or ""),
+            }
+        )
+    return sessions
+
+
 # ── Medidor de coste ───────────────────────────────────────────────────────
 
 
@@ -430,6 +551,11 @@ class AsyncLoop:
 
 def _translate_download_error(error: Exception) -> ReactorSessionError:
     """Map an SDK/OS download failure onto a message safe to show in the UI."""
+    if isinstance(error, TimeoutError):
+        return ReactorSessionError(
+            "Reactor tardó demasiado en preparar el clip. Genera video con «Rodar secuencia» y vuelve a capturarlo."
+        )
+
     from reactor_sdk import InvalidStateError, RecorderDisabledError
 
     if isinstance(error, RecorderDisabledError):
@@ -492,7 +618,7 @@ class SessionRecorder:
             return
         self._loop.run(self._detach(), timeout=timeout)
 
-    def record_clip(self, seconds: float, path: Path, timeout: float = 180.0) -> Path:
+    def record_clip(self, seconds: float, path: Path, timeout: float = CLIP_CAPTURE_TIMEOUT_SECONDS) -> Path:
         return self._loop.run(self._record_clip(float(seconds), Path(path)), timeout=timeout)
 
     def record_full(self, path: Path, timeout: float = 600.0) -> Path:
@@ -566,12 +692,19 @@ class SessionRecorder:
         if seconds <= 0:
             raise ReactorSessionError("La duración del clip debe ser positiva.")
         client = self._require_client()
-        await self._download(lambda target: client.download_clip(seconds, target), path)
+        await self._download(
+            lambda target: client.download_clip(
+                seconds, target, ready_timeout=CLIP_READY_TIMEOUT_SECONDS
+            ),
+            path,
+        )
         return path
 
     async def _record_full(self, path: Path) -> Path:
         client = self._require_client()
-        await self._download(lambda target: client.download_recording(target), path)
+        await self._download(
+            lambda target: client.download_recording(target, ready_timeout=CLIP_READY_TIMEOUT_SECONDS), path
+        )
         return path
 
     def _require_client(self) -> Any:
@@ -588,7 +721,7 @@ class SessionRecorder:
         temporary = path.with_name(path.name + ".part")
         try:
             await factory(temporary)
-        except (ReactorError, OSError) as error:
+        except (ReactorError, OSError, TimeoutError) as error:
             temporary.unlink(missing_ok=True)
             raise _translate_download_error(error) from None
 

@@ -4,7 +4,8 @@
  *
  * - `longlive-v2`: se guioniza toda la secuencia por adelantado con `set_shot` +
  *   `schedule_shot` / `schedule_scene_cut` (cortes frame-accurate por índice de
- *   chunk) y se captura cada escena cuando el contador de chunks cruza su frontera.
+ *   chunk), se captura cada escena al cruzar su frontera y se pausa al terminar
+ *   la última escena planificada (sin esperar los 58s completos del run).
  * - `fast-h3-omni`: se encola una escena cada vez, porque `continue_from_clip_id`
  *   exige el `clip_id` de un clip YA generado. Tras `clip_finished` se captura esa
  *   escena y se encadena la siguiente.
@@ -70,20 +71,24 @@ interface ShotEntry {
   data: MessageData;
 }
 
-export function useShoot(model: string) {
+export function useShoot(model: string, onTakeCaptured?: (takeId: string) => void) {
   const { status, sendCommand, uploadFile } = useReactor((state) => ({
     status: state.status,
     sendCommand: state.sendCommand,
     uploadFile: state.uploadFile,
   }));
-  const { setNotice, setError, refresh } = useStudio();
+  const { session, setNotice, setError, refresh } = useStudio();
   const [progress, setProgress] = useState<ShootProgress>(IDLE);
 
   const waitersRef = useRef<Map<string, Array<(data: MessageData) => void>>>(new Map());
   const boundariesRef = useRef<Array<{ sceneId: string; title: string; endChunk: number; seconds: number }>>([]);
   const capturedRef = useRef<Set<string>>(new Set());
+  const boundaryCapturesRef = useRef<Set<Promise<void>>>(new Set());
+  const plannedDoneRef = useRef<{ targetChunk: number; resolve: () => void } | null>(null);
   const runningRef = useRef(false);
   const abortRef = useRef(false);
+  const onTakeCapturedRef = useRef(onTakeCaptured);
+  onTakeCapturedRef.current = onTakeCaptured;
 
   const log = useCallback((line: string) => {
     setProgress((previous) => ({
@@ -111,6 +116,30 @@ export function useShoot(model: string) {
     });
   }, []);
 
+  const handleBoundary = useCallback(
+    async (sessionChunk: number) => {
+      const due = boundariesRef.current.filter(
+        (item) => sessionChunk >= item.endChunk && !capturedRef.current.has(item.sceneId),
+      );
+      if (due.length === 0 || !runningRef.current) return;
+      for (const boundary of due) {
+        capturedRef.current.add(boundary.sceneId);
+        log(`Frontera alcanzada en chunk ${sessionChunk}: guardando MP4 de «${boundary.title}» (${boundary.seconds}s)…`);
+        try {
+          const result = await api.captureTake(boundary.sceneId, boundary.seconds, true);
+          setProgress((previous) => ({ ...previous, takesDone: previous.takesDone + 1 }));
+          await refresh();
+          if (result?.take?.id) {
+            onTakeCapturedRef.current?.(result.take.id);
+          }
+        } catch (error) {
+          setError(error instanceof Error ? error.message : String(error));
+        }
+      }
+    },
+    [log, refresh, setError],
+  );
+
   useReactorMessage((raw: unknown) => {
     const message = raw as ModelMessage;
     const type = message.type;
@@ -126,7 +155,17 @@ export function useShoot(model: string) {
     if (type === "chunk_complete") {
       const sessionChunk = Number(data.session_chunk ?? 0);
       setProgress((previous) => ({ ...previous, chunksDone: sessionChunk }));
-      void handleBoundary(sessionChunk);
+      const capture = handleBoundary(sessionChunk);
+      boundaryCapturesRef.current.add(capture);
+      void capture.then(
+        () => boundaryCapturesRef.current.delete(capture),
+        () => boundaryCapturesRef.current.delete(capture),
+      );
+      if (plannedDoneRef.current && sessionChunk >= plannedDoneRef.current.targetChunk) {
+        const finish = plannedDoneRef.current.resolve;
+        plannedDoneRef.current = null;
+        finish();
+      }
     }
     if (type === "generation_started") {
       setProgress((previous) => ({
@@ -139,6 +178,11 @@ export function useShoot(model: string) {
     if (type === "generation_complete") {
       log(`Run completo (${String(data.total_chunks ?? "?")} chunks).`);
       setProgress((previous) => ({ ...previous, phase: "run completo" }));
+      if (plannedDoneRef.current) {
+        const finish = plannedDoneRef.current.resolve;
+        plannedDoneRef.current = null;
+        finish();
+      }
     }
     if (type === "command_error") {
       const reason = String(data.reason ?? "motivo desconocido");
@@ -154,25 +198,6 @@ export function useShoot(model: string) {
       log(`Clip reproducido: ${String(clip.clip_id ?? "?").slice(0, 8)} · enviados ${String(data.seconds_sent ?? "?")}s.`);
     }
   });
-
-  const handleBoundary = useCallback(
-    async (sessionChunk: number) => {
-      const boundary = boundariesRef.current.find(
-        (item) => sessionChunk >= item.endChunk && !capturedRef.current.has(item.sceneId),
-      );
-      if (!boundary || !runningRef.current) return;
-      capturedRef.current.add(boundary.sceneId);
-      log(`Frontera alcanzada en chunk ${sessionChunk}: capturando «${boundary.title}».`);
-      try {
-        await api.captureTake(boundary.sceneId, boundary.seconds, true);
-        setProgress((previous) => ({ ...previous, takesDone: previous.takesDone + 1 }));
-        await refresh();
-      } catch (error) {
-        setError(error instanceof Error ? error.message : String(error));
-      }
-    },
-    [log, refresh, setError],
-  );
 
   const uploadReferences = useCallback(
     async (ids: string[]) => {
@@ -191,6 +216,8 @@ export function useShoot(model: string) {
   const reset = useCallback(() => {
     boundariesRef.current = [];
     capturedRef.current = new Set();
+    boundaryCapturesRef.current = new Set();
+    plannedDoneRef.current = null;
     waitersRef.current = new Map();
     setProgress(IDLE);
   }, []);
@@ -210,27 +237,53 @@ export function useShoot(model: string) {
         cursor += chunks;
       }
 
+      const targetChunk = cursor;
+      const plannedDone = new Promise<void>((resolve, reject) => {
+        const timer = window.setTimeout(() => {
+          plannedDoneRef.current = null;
+          reject(new Error("Tiempo de espera agotado esperando los chunks del plan."));
+        }, CLIP_TIMEOUT_MS);
+        plannedDoneRef.current = {
+          targetChunk,
+          resolve: () => {
+            window.clearTimeout(timer);
+            resolve();
+          },
+        };
+      });
+
       const opening = entries[0];
       setProgress((previous) => ({
         ...previous,
         sceneCount: entries.length,
         sceneIndex: 1,
         sceneTitle: opening.scene_title,
+        chunksTotal: targetChunk,
         phase: "preparando",
       }));
 
       await sendCommand(opening.command, opening.data);
-      log(`Plano inicial: «${opening.scene_title}».`);
+      log(`Plano inicial: «${opening.scene_title}» (${targetChunk} chunks planificados).`);
       await sendCommand("start", {});
 
-      // El resto se planifica justo tras `start`, que es cuando el contador de
-      // chunks se pone a cero y los índices programados empiezan a contar.
       for (const entry of entries.slice(1)) {
         if (abortRef.current) return;
         await sendCommand(entry.command, entry.data);
         log(`Programado ${entry.command} en chunk ${entry.at_session_chunk}: «${entry.scene_title}».`);
       }
       setProgress((previous) => ({ ...previous, phase: "rodando" }));
+
+      await plannedDone;
+      // Pausa el stream al completar las escenas planificadas para no seguir generando hasta los 58s.
+      try {
+        await sendCommand("pause", {});
+      } catch {
+        // Si el run ya terminó por su cuenta, ignoramos el rechazo de pause.
+      }
+      setProgress((previous) => ({ ...previous, phase: "guardando MP4" }));
+      while (boundaryCapturesRef.current.size > 0) {
+        await Promise.all([...boundaryCapturesRef.current]);
+      }
     },
     [log, sendCommand],
   );
@@ -290,10 +343,14 @@ export function useShoot(model: string) {
         const done = await finished;
         const seconds = Number(((done.clip ?? {}) as MessageData).seconds ?? data.seconds ?? 8);
 
-        log(`Capturando «${entry.scene_title}» (${seconds}s)…`);
-        await api.captureTake(entry.scene_id, seconds, true);
+        setProgress((previous) => ({ ...previous, phase: "guardando MP4" }));
+        log(`Guardando MP4 de «${entry.scene_title}» (${seconds}s)…`);
+        const captured = await api.captureTake(entry.scene_id, seconds, true);
         setProgress((previous) => ({ ...previous, takesDone: previous.takesDone + 1 }));
         await refresh();
+        if (captured?.take?.id) {
+          onTakeCapturedRef.current?.(captured.take.id);
+        }
       }
     },
     [log, refresh, sendCommand, uploadReferences, waitFor],
@@ -303,6 +360,12 @@ export function useShoot(model: string) {
     async (sceneIds?: string[]) => {
       if (status !== "ready") {
         setNotice("La sesión debe estar en READY antes de rodar.");
+        return;
+      }
+      if (!session?.attached) {
+        setNotice(
+          "El grabador del backend todavía se está adjuntando. Espera unos segundos antes de rodar para que se guarde el MP4.",
+        );
         return;
       }
       if (runningRef.current) return;
@@ -329,7 +392,8 @@ export function useShoot(model: string) {
         if (spec && spec.command === "enqueue") await runOmni(plan);
         else await runLonglive(plan);
         setProgress((previous) => ({ ...previous, phase: "completado", running: false }));
-        log("Rodaje terminado.");
+        log("Rodaje terminado y toma(s) guardadas en MP4.");
+        setNotice("Rodaje terminado: toma guardada en MP4 y lista en el monitor / pestaña Tomas.");
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         setError(message);
@@ -340,12 +404,16 @@ export function useShoot(model: string) {
         await refresh();
       }
     },
-    [log, model, reset, runLonglive, runOmni, setError, setNotice, status, refresh],
+    [log, model, reset, runLonglive, runOmni, session?.attached, setError, setNotice, status, refresh],
   );
 
   const abort = useCallback(() => {
     abortRef.current = true;
     runningRef.current = false;
+    if (plannedDoneRef.current) {
+      plannedDoneRef.current.resolve();
+      plannedDoneRef.current = null;
+    }
     setProgress((previous) => ({ ...previous, running: false, phase: "interrumpido" }));
     log("Rodaje interrumpido por el operador.");
   }, [log]);
@@ -354,5 +422,11 @@ export function useShoot(model: string) {
     if (status === "disconnected") reset();
   }, [status, reset]);
 
-  return { progress, startShoot, abort, canShoot: status === "ready" && !runningRef.current };
+  return {
+    progress,
+    startShoot,
+    abort,
+    recorderReady: Boolean(session?.attached),
+    canShoot: status === "ready" && Boolean(session?.attached) && !runningRef.current,
+  };
 }

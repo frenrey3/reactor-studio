@@ -2,6 +2,7 @@
 
 import type { Scene } from "../types";
 import { api } from "../api";
+import { CollapseButton, useCollapsed } from "./collapse";
 import { useStudio } from "../store";
 
 interface Props {
@@ -17,6 +18,7 @@ function formatDuration(value: number): string {
 
 export function SceneList({ scenes, selectedId, onSelect, shootModel }: Props) {
   const { run, refresh } = useStudio();
+  const [collapsed, toggleCollapsed] = useCollapsed();
 
   const create = async () => {
     await run(async () => {
@@ -42,13 +44,17 @@ export function SceneList({ scenes, selectedId, onSelect, shootModel }: Props) {
   };
 
   return (
-    <section className="panel" style={{ flex: "1 1 auto" }}>
+    <section
+      className={`panel${collapsed ? " panel--collapsed" : ""}`}
+      style={{ flex: collapsed ? "0 0 auto" : "0.85 1 0", minHeight: 0 }}
+    >
       <div className="panel__head">
         <span className="panel__title">Guion · {scenes.length} escena(s)</span>
         <span className="spacer" />
         <button className="btn btn--sm" type="button" onClick={() => void create()}>
           + Escena
         </button>
+        <CollapseButton collapsed={collapsed} onToggle={toggleCollapsed} />
       </div>
       <div className="panel__body panel__body--flush scroll-y">
         {scenes.length === 0 ? <div className="empty">Sin escenas.</div> : null}

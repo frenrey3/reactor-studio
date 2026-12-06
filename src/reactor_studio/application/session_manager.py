@@ -187,24 +187,42 @@ class SessionManager:
 
     # ── Tokens ────────────────────────────────────────────────────────────
 
-    def browser_token(self, model: str) -> dict[str, Any]:
-        """Mint the short-lived, single-model JWT the browser connects with."""
+    def browser_token(self, model: str, session_id: str | None = None) -> dict[str, Any]:
+        """Mint the short-lived JWT the browser connects with.
+
+        Sin ``session_id`` el token puede crear una sesión de ese modelo y nada más.
+        Con ``session_id`` se vincula a una sesión ya existente: un token
+        session-scoped solo alcanza las sesiones que él mismo creó o a las que está
+        vinculado, así que el navegador necesita uno vinculado para leer, subir o
+        borrar una sesión que otro token abrió. Reactor además solo vincula sesiones
+        propiedad de la clave, y esta ruta es local y está protegida por origen.
+        """
         key = self.require_key()
         if not model or "/" not in model:
             raise SessionManagerError("Modelo de Reactor no válido.", status_code=422, code="invalid_model")
+        clean_session = str(session_id or "").strip()
         try:
-            token = self._token_minter(
-                key,
-                [model],
-                max_sessions=TOKEN_MAX_SESSIONS,
-                max_session_duration_seconds=self.max_session_duration_seconds,
-                expires_after=self.token_ttl_seconds,
-            )
+            if clean_session:
+                token = self._bound_minter(key, model, clean_session, expires_after=self.token_ttl_seconds)
+            else:
+                token = self._token_minter(
+                    key,
+                    [model],
+                    max_sessions=TOKEN_MAX_SESSIONS,
+                    max_session_duration_seconds=self.max_session_duration_seconds,
+                    expires_after=self.token_ttl_seconds,
+                )
         except ReactorClientError as error:
             raise SessionManagerError(str(error), status_code=502, code="token_error") from error
 
-        self.events.emit_telemetry("OK", "TOKEN", f"Token de sesión emitido para {model} (1 sesión, {self.token_ttl_seconds}s).")
-        return {"jwt": token["jwt"], "expires_at": token.get("expires_at"), "model": model}
+        scope = f"vinculado a {clean_session[:8]}" if clean_session else "1 sesión nueva"
+        self.events.emit_telemetry(
+            "OK", "TOKEN", f"Token de sesión emitido para {model} ({scope}, {self.token_ttl_seconds}s)."
+        )
+        payload = {"jwt": token["jwt"], "expires_at": token.get("expires_at"), "model": model}
+        if clean_session:
+            payload["session_id"] = clean_session
+        return payload
 
     # ── Ciclo de vida ─────────────────────────────────────────────────────
 

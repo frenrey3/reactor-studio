@@ -25,6 +25,8 @@ REACTOR_API_URL = "https://api.reactor.inc"
 REACTOR_TOKENS_URL = f"{REACTOR_API_URL}/tokens"
 REACTOR_PRICING_URL = f"{REACTOR_API_URL}/pricing"
 REACTOR_CREDITS_PER_DOLLAR = 10_000
+# Cupo concurrente documentado por cuenta; las sesiones en connecting/waiting cuentan.
+REACTOR_CONCURRENT_SESSION_LIMIT = 5
 
 # ── Meta Model API (dirección creativa) ────────────────────────────────────
 META_API_URL = "https://api.meta.ai/v1/chat/completions"
@@ -170,8 +172,8 @@ STUDIO_MODELS: tuple[dict[str, object], ...] = (
 MODEL_IDS: frozenset[str] = frozenset(str(spec["id"]) for spec in STUDIO_MODELS)
 MODEL_BY_ID: dict[str, dict[str, object]] = {str(spec["id"]): spec for spec in STUDIO_MODELS}
 
-# El modelo por defecto es el más barato: un arranque accidental no quema créditos.
-DEFAULT_MODEL = "reactor/longlive-v2"
+# El modelo por defecto es Toma final: soporta referencias, audio, keyframes y 9:16/16:9/1:1/4:3.
+DEFAULT_MODEL = "reactor/fast-h3-omni"
 DEFAULT_RESOLUTION = str(MODEL_BY_ID[DEFAULT_MODEL]["default_resolution"])
 DEFAULT_DURATION = float(MODEL_BY_ID[DEFAULT_MODEL]["default_duration"])  # type: ignore[arg-type]
 

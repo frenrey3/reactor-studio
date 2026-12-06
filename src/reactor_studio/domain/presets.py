@@ -17,11 +17,20 @@ TASK_GUIDANCE: dict[str, str] = {
     "Revisar errores y claridad": "Detecta ambigüedades, contradicciones o problemas de continuidad; separa errores objetivos de preferencias.",
     "Continuidad de personajes": "Comprueba identidad, vestuario, rasgos, posición, acciones y continuidad de cada personaje.",
     "Acción y movimientos de cámara": "Sugiere acciones visuales filmables, encuadre, movimiento de cámara, luz y transición espacial coherentes.",
-    "Mejorar prompt para Reactor": "Mejora el prompt para generación de video en tiempo real, priorizando una acción clara, continuidad, cámara, luz y tono.",
+    "Mejorar prompt para Reactor": (
+        "Reescribe el prompt para generar una toma cinematográfica memorable, expresiva y visualmente impactante. "
+        "Define sujeto, puesta en escena, movimiento con intención (acción del sujeto y cámara cinematográfica con ritmo), "
+        "lente, luz y atmósfera sin caer en descripciones estáticas ni en inventarios excesivos de objetos. "
+        "Mantén coherencia física, identidad, vestuario y mirada natural. Propón en PROMPT_NEGATIVO notas de control "
+        "de calidad por separado (sin meter texto de 'Evitar:' dentro del prompt positivo)."
+    ),
     "Extraer Biblia y prompt desde referencias visuales": (
         "Analiza cuidadosamente las imágenes o fotogramas clave adjuntos (personajes, vestuario, rostro, escenario, "
-        "iluminación, encuadre y VFX). En 'ANÁLISIS:' entrega fichas listas para copiar en la Biblia de Personajes "
-        "y Locaciones, y en 'PROMPT_REACTOR:' redacta un prompt cinematográfico fiel para recrear esa escena."
+        "iluminación, encuadre, acción y VFX). En 'ANÁLISIS:' resume brevemente decisiones clave o incertidumbres. En "
+        "'BIBLIA_PERSONAJES:' organiza identidad y rasgos observables, vestuario y accesorios, locación y elementos "
+        "persistentes, y reglas de continuidad; indica como desconocido lo que no pueda verificarse. En "
+        "'PROMPT_REACTOR:' redacta una toma cinematográfica fiel, dinámica y visualmente potente basada en las referencias. "
+        "Incluye 'PROMPT_NEGATIVO:' aparte con posibles defectos a vigilar. No inventes detalles que contradigan lo visible."
     ),
     "Guionizar audio y diálogo para FastH3-Omni": (
         "Redacta la escena integrando en un solo prompt lo que se ve, lo que se oye y las líneas habladas. "

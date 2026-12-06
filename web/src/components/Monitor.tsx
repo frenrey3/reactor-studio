@@ -1,20 +1,29 @@
-/** Monitor cinematográfico: vídeo en vivo por WebRTC o toma MP4 por HTTP Range. */
+/** Monitor cinematográfico: vídeo en vivo por WebRTC, toma MP4 descargable o reproducción secuencial. */
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ReactorView, useReactor } from "@reactor-team/js-sdk";
 import type { Scene, Take } from "../types";
-import { api, takeVideoUrl } from "../api";
+import { api, takeDownloadUrl, takeVideoUrl } from "../api";
+import { CollapseButton, useCollapsed } from "./collapse";
 import { useStudio } from "../store";
 
 interface Props {
-  scenes: Scene[];
+  scene: Scene | null;
   takes: Take[];
   activeTakeId: string | null;
   onActiveTakeChange: (id: string | null) => void;
   shootModel: string;
+  sequencePlaying?: boolean;
+  onVideoEnded?: () => void;
 }
 
 const SPEEDS = [0.5, 0.75, 1, 1.5, 2];
+const COMMON_ASPECTS = [
+  { label: "16:9", ratio: 16 / 9 },
+  { label: "1:1", ratio: 1 },
+  { label: "9:16", ratio: 9 / 16 },
+  { label: "4:3", ratio: 4 / 3 },
+];
 
 /** Retícula óptica: tercios, área segura de acción (93 %) y de títulos (80 %). */
 function SafeAreaGrid() {
@@ -30,14 +39,32 @@ function SafeAreaGrid() {
   );
 }
 
-function isVertical(resolution: string | undefined): boolean {
-  if (!resolution) return false;
+function aspectLabel(resolution: string | undefined): string {
+  if (!resolution) return "—";
   const [width, height] = resolution.split("x").map(Number);
-  return Number(height) > Number(width);
+  if (!width || !height) return resolution;
+  const ratio = width / height;
+  const closest = COMMON_ASPECTS.reduce((best, aspect) =>
+    Math.abs(aspect.ratio - ratio) < Math.abs(best.ratio - ratio) ? aspect : best,
+  );
+  return Math.abs(closest.ratio - ratio) < 0.06 ? closest.label : `${width}:${height}`;
 }
 
-export function Monitor({ scenes, takes, activeTakeId, onActiveTakeChange, shootModel }: Props) {
-  const { run } = useStudio();
+function safeDownloadName(take: Take): string {
+  const cleanTitle = take.scene_title.replace(/[^a-zA-Z0-9_-]+/g, "_").replace(/^_|_$/g, "") || "toma";
+  return `${cleanTitle}_${take.id.slice(0, 8)}.mp4`;
+}
+
+export function Monitor({
+  scene,
+  takes,
+  activeTakeId,
+  onActiveTakeChange,
+  shootModel,
+  sequencePlaying = false,
+  onVideoEnded,
+}: Props) {
+  const { run, setNotice } = useStudio();
   const { status, tracks } = useReactor((state) => ({
     status: state.status,
     tracks: state.tracks,
@@ -45,13 +72,15 @@ export function Monitor({ scenes, takes, activeTakeId, onActiveTakeChange, shoot
   const [mode, setMode] = useState<"live" | "take">("take");
   const [loop, setLoop] = useState(true);
   const [speed, setSpeed] = useState(1);
-  const [muted, setMuted] = useState(true);
-  const [showGrid, setShowGrid] = useState(true);
+  const [muted, setMuted] = useState(false);
+  const [showGrid, setShowGrid] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const monitorRef = useRef<HTMLDivElement | null>(null);
+  const [collapsed, toggleCollapsed] = useCollapsed();
 
   const live = status === "ready" || status === "connecting" || status === "waiting";
   const hasLiveTracks = Object.keys(tracks ?? {}).length > 0;
-  const showLive = mode === "live" && live;
+  const showLive = mode === "live" && live && !sequencePlaying;
 
   const playableTakes = useMemo(
     () => takes.filter((take) => take.has_video && take.status === "completed"),
@@ -62,28 +91,46 @@ export function Monitor({ scenes, takes, activeTakeId, onActiveTakeChange, shoot
     [playableTakes, activeTakeId],
   );
 
-  const resolution = activeTake?.resolution ?? scenes[0]?.resolution;
-  const vertical = isVertical(resolution);
+  const resolution = activeTake?.resolution ?? scene?.resolution;
+  const aspectText = aspectLabel(resolution);
   const supportsAudio = shootModel === "reactor/fast-h3-omni";
+  const effectiveLoop = sequencePlaying ? false : loop;
 
-  // Al entrar en vivo, el monitor cambia solo: es lo que el operador quiere ver.
+  const expandMonitor = () => {
+    const monitor = monitorRef.current;
+    if (!monitor?.requestFullscreen) {
+      setNotice("Este navegador no permite ampliar el monitor a pantalla completa.");
+      return;
+    }
+    void monitor.requestFullscreen().catch(() => {
+      setNotice("No se pudo ampliar el monitor a pantalla completa.");
+    });
+  };
+
   useEffect(() => {
-    if (status === "ready" && hasLiveTracks) setMode("live");
-  }, [status, hasLiveTracks]);
+    if (status === "ready" && hasLiveTracks && !sequencePlaying) setMode("live");
+  }, [status, hasLiveTracks, sequencePlaying]);
+
+  useEffect(() => {
+    if (activeTakeId || sequencePlaying) setMode("take");
+  }, [activeTakeId, sequencePlaying]);
 
   useEffect(() => {
     if (videoRef.current) {
       videoRef.current.playbackRate = speed;
-      videoRef.current.loop = loop;
+      videoRef.current.loop = effectiveLoop;
       videoRef.current.muted = muted;
     }
-  }, [speed, loop, muted, activeTakeId, mode]);
+  }, [speed, effectiveLoop, muted, activeTakeId, mode]);
 
   return (
-    <section className="panel" style={{ flex: "1 1 auto" }}>
+    <section
+      className={`panel${collapsed ? " panel--collapsed" : ""}`}
+      style={{ flex: collapsed ? "0 0 auto" : "1 1 auto" }}
+    >
       <div className="panel__head">
-        <span className="panel__title">Monitor cinematográfico</span>
-        <div className="seg" style={{ width: 150 }}>
+        <span className="panel__title">Monitor</span>
+        <div className="seg" style={{ width: 146 }}>
           <button
             type="button"
             className={`seg__btn${mode === "live" ? " seg__btn--on" : ""}`}
@@ -101,17 +148,20 @@ export function Monitor({ scenes, takes, activeTakeId, onActiveTakeChange, shoot
           </button>
         </div>
         <span className="spacer" />
-        {showLive ? (
+        {sequencePlaying ? (
+          <span className="badge badge--ok">▶ SECUENCIA</span>
+        ) : showLive ? (
           <span className="badge badge--error">
             <span className="dot dot--live" /> REC · {shootModel.split("/")[1]}
           </span>
         ) : (
           <span className="badge mono">{resolution ?? "—"}</span>
         )}
+        <CollapseButton collapsed={collapsed} onToggle={toggleCollapsed} />
       </div>
 
-      <div className="panel__body" style={{ display: "flex", justifyContent: "center" }}>
-        <div className={`monitor${vertical ? " monitor--vertical" : ""}`}>
+      <div className="monitor-stage">
+        <div ref={monitorRef} className="monitor">
           {showLive ? (
             <ReactorView
               track="main_video"
@@ -120,28 +170,28 @@ export function Monitor({ scenes, takes, activeTakeId, onActiveTakeChange, shoot
               videoObjectFit="contain"
             />
           ) : activeTake ? (
-            // El MP4 se sirve por HTTP Range desde outputs/; el moov va al principio
-            // del archivo, así que el navegador puede buscar sin descargarlo entero.
             <video
               ref={videoRef}
               key={activeTake.id}
               src={takeVideoUrl(activeTake.id)}
               controls
+              autoPlay
               playsInline
-              loop={loop}
+              loop={effectiveLoop}
               muted={muted}
+              onEnded={() => onVideoEnded?.()}
             />
           ) : (
             <div className="monitor__empty">
               <span>Sin señal</span>
-              <span style={{ textTransform: "none", fontSize: 11 }}>
-                Conecta una sesión o captura una toma
+              <span style={{ textTransform: "none", fontSize: 11.5 }}>
+                Rueda una escena o selecciona una toma para previsualizar
               </span>
             </div>
           )}
           {showGrid ? <SafeAreaGrid /> : null}
           <div className="monitor__hud">
-            <span className="badge mono">{vertical ? "9:16" : "16:9"}</span>
+            <span className="badge mono">{aspectText}</span>
             {activeTake && !showLive ? (
               <span className="badge mono">
                 {activeTake.scene_title} · {Number(activeTake.duration).toFixed(2)}s
@@ -157,15 +207,19 @@ export function Monitor({ scenes, takes, activeTakeId, onActiveTakeChange, shoot
           Retícula
         </label>
         <label className="checkbox">
-          <input type="checkbox" checked={loop} onChange={(event) => setLoop(event.target.checked)} />
+          <input
+            type="checkbox"
+            checked={loop}
+            disabled={sequencePlaying}
+            onChange={(event) => setLoop(event.target.checked)}
+          />
           Bucle
         </label>
         <label className="checkbox">
           <input type="checkbox" checked={muted} onChange={(event) => setMuted(event.target.checked)} />
           Silencio
         </label>
-        <span className="counter">Velocidad</span>
-        <div className="seg" style={{ width: 190 }}>
+        <div className="seg" style={{ width: 176 }}>
           {SPEEDS.map((value) => (
             <button
               key={value}
@@ -180,7 +234,7 @@ export function Monitor({ scenes, takes, activeTakeId, onActiveTakeChange, shoot
         <span className="spacer" />
         <select
           className="select"
-          style={{ width: 230 }}
+          style={{ width: 196, padding: "4px 8px", fontSize: 11.5 }}
           value={activeTake?.id ?? ""}
           onChange={(event) => {
             setMode("take");
@@ -190,18 +244,42 @@ export function Monitor({ scenes, takes, activeTakeId, onActiveTakeChange, shoot
           <option value="">— seleccionar toma —</option>
           {playableTakes.map((take) => (
             <option key={take.id} value={take.id}>
-              {take.scene_title} · {Number(take.duration).toFixed(2)}s ·{" "}
-              {take.created_at?.slice(11, 19) ?? ""}
+              {take.scene_title} · {Number(take.duration).toFixed(2)}s · {take.created_at?.slice(11, 19) ?? ""}
             </option>
           ))}
         </select>
+        {activeTake ? (
+          <a
+            className="btn btn--sm btn--primary"
+            href={takeDownloadUrl(activeTake.id)}
+            download={safeDownloadName(activeTake)}
+            style={{ textDecoration: "none" }}
+            title="Descargar MP4 al ordenador"
+          >
+            ⬇ MP4
+          </a>
+        ) : (
+          <button className="btn btn--sm" type="button" disabled>
+            ⬇ MP4
+          </button>
+        )}
         <button
-          className="btn btn--sm"
+          className="btn btn--sm btn--ghost"
+          type="button"
+          disabled={!activeTake && !showLive}
+          onClick={expandMonitor}
+          title="Pantalla completa"
+        >
+          ⛶
+        </button>
+        <button
+          className="btn btn--sm btn--ghost"
           type="button"
           disabled={!activeTake}
           onClick={() => activeTake && void run(() => api.openTake(activeTake.id))}
+          title="Abrir en el reproductor del sistema"
         >
-          Abrir en el sistema
+          ⧉
         </button>
       </div>
     </section>

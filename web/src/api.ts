@@ -3,6 +3,7 @@
 import type {
   AssistantResult,
   Bootstrap,
+  ReactorLiveSession,
   Reference,
   Scene,
   ScriptPreview,
@@ -61,8 +62,11 @@ export const api = {
   reloadCredentials: () => post<Bootstrap>("/api/credentials/reload"),
 
   // Sesión Reactor en vivo
-  sessionToken: (model: string) =>
-    post<{ jwt: string; expires_at: number; model: string }>("/api/session/token", { model }),
+  sessionToken: (model: string, session_id?: string) =>
+    post<{ jwt: string; expires_at: number | null; model: string; session_id?: string }>(
+      "/api/session/token",
+      session_id ? { model, session_id } : { model },
+    ),
   sessionAttach: (session_id: string, model: string) =>
     post<SessionSnapshot>("/api/session/attach", { session_id, model }),
   sessionHeartbeat: () => post<SessionSnapshot>("/api/session/heartbeat"),
@@ -70,9 +74,22 @@ export const api = {
     post<{ detached: boolean; reason: string }>("/api/session/detach", { terminate }),
   sessionTerminate: () => post<{ terminated: boolean }>("/api/session/terminate"),
 
+  // Sesiones vivas de la cuenta Reactor (ocupan el cupo concurrente)
+  reactorSessions: () => get<{ sessions: ReactorLiveSession[] }>("/api/reactor/sessions"),
+  terminateReactorSession: (session_id: string, model: string) =>
+    post<{ terminated: string }>(`/api/reactor/sessions/${session_id}/terminate`, { model }),
+
   // Rodaje
   shootPlan: (model: string, scene_ids?: string[]) =>
     post<ShootPlan>("/api/shoot-plan", { model, scene_ids }),
+  shootBatch: (model: string, confirmed: boolean, scene_ids?: string[]) =>
+    post<{
+      session_id: string | null;
+      takes: Take[];
+      ready_seconds: number;
+      spent_usd: number | null;
+      warnings: string[];
+    }>("/api/shoot-batch", scene_ids ? { model, confirmed, scene_ids } : { model, confirmed }),
   captureTake: (scene_id: string, seconds: number | null, confirmed: boolean) =>
     post<{ take: Take }>("/api/takes", { scene_id, seconds, confirmed }),
   captureSession: (scene_id: string, confirmed: boolean) =>
@@ -143,6 +160,10 @@ export function referenceFileUrl(id: string): string {
 
 export function takeVideoUrl(id: string): string {
   return `/api/takes/${id}/video`;
+}
+
+export function takeDownloadUrl(id: string): string {
+  return `/api/takes/${id}/video?download=1`;
 }
 
 /** Lee un archivo local como Data URI, que es lo que espera la bóveda de referencias. */

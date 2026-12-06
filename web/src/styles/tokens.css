@@ -1,58 +1,65 @@
 /* ═══════════════════════════════════════════════════════════════════════════
-   REACTOR STUDIO // DESIGN TOKENS (Mission Control × DaVinci Resolve)
+   REACTOR STUDIO // CINEMA OBSIDIAN DESIGN TOKENS
    ═══════════════════════════════════════════════════════════════════════════ */
 
 :root {
-  /* Space Obsidian Surfaces */
-  --bg-void: #05070b;
-  --bg-canvas: #080b11;
-  --bg-panel: #0e131c;
-  --bg-panel-elevated: #131a26;
-  --bg-field: #090d14;
-  --bg-hover: #192232;
-  --bg-selected: #1d283b;
+  /* Obsidian Surfaces */
+  --bg-void: #06070b;
+  --bg-canvas: #0a0c14;
+  --bg-panel: #10131e;
+  --bg-panel-elevated: #151927;
+  --bg-field: #0b0e17;
+  --bg-hover: #1b2133;
+  --bg-selected: #1f2740;
 
-  /* Hairline Technical Borders */
-  --border-subtle: rgba(148, 174, 212, 0.11);
-  --border-default: rgba(148, 174, 212, 0.19);
-  --border-strong: rgba(148, 174, 212, 0.34);
+  /* Crisp Glass Borders */
+  --border-subtle: rgba(255, 255, 255, 0.07);
+  --border-default: rgba(255, 255, 255, 0.12);
+  --border-strong: rgba(255, 255, 255, 0.22);
 
-  /* Signal & Telemetry Palette */
-  --amber: #f5a623;
-  --amber-bright: #ffc154;
-  --amber-dim: rgba(245, 166, 35, 0.14);
-  --amber-border: rgba(245, 166, 35, 0.45);
+  /* Cinema Accents */
+  --amber: #f59e0b;
+  --amber-bright: #fcd34d;
+  --amber-dim: rgba(245, 158, 11, 0.14);
+  --amber-border: rgba(251, 191, 36, 0.45);
+
+  --accent: #818cf8;
+  --accent-bright: #c4b5fd;
+  --accent-dim: rgba(129, 140, 248, 0.16);
+  --accent-border: rgba(139, 92, 246, 0.5);
+  --accent-gradient: linear-gradient(135deg, #6366f1 0%, #8b5cf6 55%, #a855f7 100%);
 
   --cyan: #38bdf8;
-  --cyan-dim: rgba(56, 189, 248, 0.13);
-  --cyan-border: rgba(56, 189, 248, 0.4);
+  --cyan-dim: rgba(56, 189, 248, 0.14);
+  --cyan-border: rgba(56, 189, 248, 0.42);
 
   --emerald: #34d399;
-  --emerald-dim: rgba(52, 211, 153, 0.13);
-  --emerald-border: rgba(52, 211, 153, 0.4);
+  --emerald-dim: rgba(52, 211, 153, 0.14);
+  --emerald-border: rgba(52, 211, 153, 0.42);
 
-  --crimson: #f87171;
-  --crimson-dim: rgba(248, 113, 113, 0.14);
-  --crimson-border: rgba(248, 113, 113, 0.42);
+  --crimson: #fb7185;
+  --crimson-dim: rgba(244, 63, 94, 0.14);
+  --crimson-border: rgba(251, 113, 133, 0.45);
 
   /* Text Hierarchy */
-  --text-primary: #edf2f8;
-  --text-secondary: #a2b2c8;
-  --text-muted: #67778e;
-  --text-inverse: #090d14;
+  --text-primary: #f1f5f9;
+  --text-secondary: #b4c0d3;
+  --text-muted: #76849c;
+  --text-inverse: #090b12;
 
   /* Typography */
-  --font-sans: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --font-mono: "Cascadia Code", "JetBrains Mono", "Consolas", ui-monospace, monospace;
+  --font-sans: "Inter", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", "Consolas", ui-monospace, monospace;
 
   /* Geometry & Motion */
-  --radius-xs: 4px;
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --shadow-panel: 0 12px 32px rgba(0, 0, 0, 0.45);
-  --shadow-glow-amber: 0 0 22px rgba(245, 166, 35, 0.25);
-  --shadow-glow-cyan: 0 0 18px rgba(56, 189, 248, 0.22);
+  --radius-xs: 5px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --shadow-panel: 0 14px 36px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --shadow-modal: 0 30px 90px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --shadow-glow-amber: 0 0 24px rgba(245, 158, 11, 0.28);
+  --shadow-glow-accent: 0 0 28px rgba(139, 92, 246, 0.34);
   --ease-snappy: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
@@ -72,24 +79,24 @@ body,
   color: var(--text-primary);
   font-family: var(--font-sans);
   font-size: 13px;
-  line-height: 1.45;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   overflow: hidden;
 }
 
 ::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: rgba(9, 13, 20, 0.65);
+  background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 174, 212, 0.22);
+  background: rgba(255, 255, 255, 0.14);
   border-radius: 99px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 174, 212, 0.38);
+  background: rgba(255, 255, 255, 0.26);
 }
 
 .hidden {
@@ -99,4 +106,13 @@ body,
 .mono {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
+}
+
+code {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--cyan);
 }

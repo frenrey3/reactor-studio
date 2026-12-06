@@ -11,7 +11,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import unquote, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 from reactor_studio.application.studio_service import StudioError, StudioService
 from reactor_studio.presentation.api_routes import (
@@ -111,7 +111,9 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
 
         take_id = match_video_route(path)
         if take_id is not None:
-            self._handle_video_stream(take_id)
+            query = parse_qs(parsed.query)
+            download = query.get("download", ["0"])[0] in {"1", "true", "yes"}
+            self._handle_video_stream(take_id, as_attachment=download)
             return
 
         ref_file_id = match_reference_file_route(path)
@@ -216,7 +218,7 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
         finally:
             self.server.service.events.unsubscribe(subscriber)
 
-    def _handle_video_stream(self, take_id: str) -> None:
+    def _handle_video_stream(self, take_id: str, *, as_attachment: bool = False) -> None:
         try:
             video_path = self.server.service.resolve_take_video_path(take_id)
         except StudioError as error:
@@ -255,6 +257,8 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
         self.send_header("Accept-Ranges", "bytes")
         self.send_header("Content-Length", str(content_length))
         self.send_header("Cache-Control", "no-store")
+        if as_attachment:
+            self.send_header("Content-Disposition", f'attachment; filename="{video_path.name}"')
         if status == HTTPStatus.PARTIAL_CONTENT:
             self.send_header("Content-Range", f"bytes {start}-{end}/{file_size}")
         self.end_headers()

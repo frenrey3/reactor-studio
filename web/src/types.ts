@@ -232,10 +232,20 @@ export interface ShootPlan {
   plan: PlanEntry[];
 }
 
+export interface ReactorLiveSession {
+  session_id: string;
+  model: string;
+  state: string;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface AssistantResult {
   raw: string;
   analysis: string;
+  proposed_bible: string;
   proposed_prompt: string;
+  proposed_negative_prompt?: string;
   model: string;
   reference_count: number;
   scene_id: string;

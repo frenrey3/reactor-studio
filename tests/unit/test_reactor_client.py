@@ -5,11 +5,14 @@ Ninguna prueba toca la red ni consume créditos: el transporte HTTP se inyecta.
 
 from __future__ import annotations
 
+import asyncio
 import io
 import json
+import tempfile
 import time
 import unittest
 import urllib.error
+from pathlib import Path
 
 from reactor_studio.config import REACTOR_TOKENS_URL
 from reactor_studio.infrastructure.reactor_client import (
@@ -18,7 +21,10 @@ from reactor_studio.infrastructure.reactor_client import (
     PricingCache,
     ReactorAuthError,
     ReactorClientError,
+    ReactorSessionError,
+    SessionRecorder,
     fetch_pricing,
+    list_active_sessions,
     mint_bound_token,
     mint_token,
 )
@@ -272,6 +278,76 @@ class CostMeterTest(unittest.TestCase):
         remaining = meter.remaining_usd
         self.assertIsNotNone(remaining)
         self.assertLessEqual(remaining, 5.0)
+
+
+class RecorderDownloadErrorTest(unittest.TestCase):
+    def test_clip_timeout_is_translated_and_partial_file_removed(self) -> None:
+        async def timeout_download(_path: Path) -> None:
+            raise TimeoutError
+
+        with tempfile.TemporaryDirectory() as tmp:
+            destination = Path(tmp) / "toma.mp4"
+            partial = destination.with_name(destination.name + ".part")
+            partial.write_bytes(b"incompleto")
+
+            with self.assertRaisesRegex(ReactorSessionError, "Reactor tardó demasiado"):
+                asyncio.run(SessionRecorder._download(timeout_download, destination))
+
+            self.assertFalse(partial.exists())
+            self.assertFalse(destination.exists())
+
+
+class LiveSessionsTest(unittest.TestCase):
+    @staticmethod
+    def make_sequence_opener(payloads: dict[str, dict]):
+        requests: list = []
+
+        def opener(request, timeout=None):
+            requests.append(request)
+            path = request.full_url.replace("https://api.reactor.inc", "").split("?")[0]
+            return FakeResponse(json.dumps(payloads[path]).encode("utf-8"))
+
+        return opener, requests
+
+    def test_lists_active_sessions_after_looking_up_the_account(self) -> None:
+        opener, requests = self.make_sequence_opener(
+            {
+                "/me": {"account_id": "cuenta-1"},
+                "/accounts/cuenta-1/sessions": {
+                    "sessions": [
+                        {
+                            "session_id": "s-1",
+                            "model": {"name": "reactor/longlive-v2"},
+                            "state": "ACTIVE",
+                            "created_at": "2026-12-05T01:00:00Z",
+                            "updated_at": "2026-12-05T01:00:09Z",
+                        },
+                        {"id": "s-2", "model": "reactor/fast-h3-omni", "state": "WAITING"},
+                        {"sin_identificador": True},
+                    ]
+                },
+            }
+        )
+        sessions = list_active_sessions(FAKE_KEY, urlopen_func=opener)
+
+        self.assertEqual([item["session_id"] for item in sessions], ["s-1", "s-2"])
+        self.assertEqual(sessions[0]["model"], "reactor/longlive-v2")
+        self.assertEqual(sessions[1]["model"], "reactor/fast-h3-omni")
+        self.assertEqual(sessions[0]["state"], "ACTIVE")
+        self.assertIn("status=active", requests[1].full_url)
+        self.assertEqual(headers_of(requests[0])["authorization"], f"Bearer {FAKE_KEY}")
+        self.assertEqual(headers_of(requests[1])["authorization"], f"Bearer {FAKE_KEY}")
+
+    def test_missing_account_id_is_a_client_error(self) -> None:
+        opener, _requests = self.make_sequence_opener({"/me": {"sin_cuenta": True}})
+        with self.assertRaises(ReactorClientError):
+            list_active_sessions(FAKE_KEY, urlopen_func=opener)
+
+    def test_empty_key_is_rejected_before_any_request(self) -> None:
+        opener, requests = self.make_sequence_opener({})
+        with self.assertRaises(ReactorAuthError):
+            list_active_sessions("  ", urlopen_func=opener)
+        self.assertEqual(requests, [])
 
 
 if __name__ == "__main__":

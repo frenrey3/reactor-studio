@@ -153,6 +153,45 @@ class TokenTest(unittest.TestCase):
             manager.browser_token("sin-barra")
         self.assertEqual(caught.exception.status_code, 422)
 
+    def test_binding_a_session_uses_the_bound_minter(self) -> None:
+        manager, calls, _events = make_manager(self.tmp)
+        token = manager.browser_token(OMNI, "sesion-abc")
+
+        self.assertEqual(token["jwt"], "jwt-bound")
+        self.assertEqual(token["session_id"], "sesion-abc")
+        self.assertEqual(calls["tokens"], [])
+        api_key, model, session_id, _kwargs = calls["bound"][0]
+        self.assertEqual((api_key, model, session_id), (FAKE_KEY, OMNI, "sesion-abc"))
+
+    def test_blank_session_id_still_mints_a_creating_token(self) -> None:
+        manager, calls, _events = make_manager(self.tmp)
+        token = manager.browser_token(OMNI, "   ")
+
+        self.assertEqual(token["jwt"], "jwt-primario")
+        self.assertNotIn("session_id", token)
+        self.assertEqual(calls["bound"], [])
+        self.assertEqual(len(calls["tokens"]), 1)
+
+    def test_invalid_model_is_rejected_before_binding(self) -> None:
+        manager, calls, _events = make_manager(self.tmp)
+        with self.assertRaises(SessionManagerError) as caught:
+            manager.browser_token("sin-barra", "sesion-abc")
+        self.assertEqual(caught.exception.status_code, 422)
+        self.assertEqual(calls["bound"], [])
+
+    def test_bound_token_failure_becomes_502_without_leaking_the_key(self) -> None:
+        manager, _calls, _events = make_manager(self.tmp)
+
+        def failing(*_args, **_kwargs):
+            raise ReactorClientError("la sesión ya está cerrada")
+
+        manager._bound_minter = failing
+        with self.assertRaises(SessionManagerError) as caught:
+            manager.browser_token(OMNI, "sesion-abc")
+        self.assertEqual(caught.exception.status_code, 502)
+        self.assertEqual(caught.exception.code, "token_error")
+        self.assertNotIn(FAKE_KEY, caught.exception.message)
+
     def test_upstream_token_failure_becomes_502(self) -> None:
         manager, _calls, _events = make_manager(self.tmp)
 
